@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCP Unified (work in progress)</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#0b0d0e;color:#d8e0dc;font:16px/1.6 ui-monospace,Menlo,Consolas,monospace;display:grid;place-items:center;padding:24px}
+.box{max-width:640px;width:100%;border:2px solid #2c3632;background:#121615;padding:clamp(20px,4vw,40px);border-radius:6px}
+.stamp{display:inline-block;border:2px solid #e0b020;color:#e0b020;padding:4px 10px;font-weight:700;letter-spacing:.08em;transform:rotate(-2deg);margin-bottom:14px}
+h1{font-size:clamp(26px,5vw,38px);margin:0 0 6px;letter-spacing:.04em}
+.sub{color:#8fa39a;margin:0 0 22px}
+label{display:block;margin-bottom:8px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+input{flex:1;min-width:0;font:inherit;font-size:18px;padding:10px 12px;background:#0b0d0e;color:#fff;border:2px solid #2c3632;border-radius:4px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #e0b020;outline-offset:2px}
+button,.back{font:inherit;font-weight:700;padding:10px 18px;border-radius:4px;border:0;background:#e0b020;color:#1a1400;cursor:pointer;text-decoration:none;display:inline-block}
+.back{background:transparent;color:#d8e0dc;border:2px solid #2c3632;margin-top:22px}
+.err{color:#ff6b5b;min-height:1.6em;margin:10px 0 0}
+ul{padding-left:20px;margin:8px 0 18px}
+li{margin:4px 0}
+.note{border-left:3px solid #e0b020;padding:8px 12px;background:#181d1b;margin:18px 0 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="box">
+  <span class="stamp">WORK IN PROGRESS</span>
+  <h1>SCP UNIFIED</h1>
+  <p class="sub">Run the facility, escape it, or contain what got out.</p>
+
+  <form id="lock" autocomplete="off">
+    <label for="code">This game is still being made. Enter the secret code to go in.</label>
+    <div class="row">
+      <input id="code" type="password" placeholder="Secret code" aria-describedby="err">
+      <button type="submit">Enter</button>
+    </div>
+    <p class="err" id="err" role="alert"></p>
+  </form>
+
+  <section id="inside" hidden>
+    <p>Access granted. Welcome to the site.</p>
+    <p>SCP Unified is a facility game with three roles you can switch between:</p>
+    <ul>
+      <li><b>Site Director:</b> manage money, staff, power and doors, and decide when to send in the MTF.</li>
+      <li><b>D-Class:</b> sneak, bribe guards for forged keycards and try to escape.</li>
+      <li><b>MTF squad:</b> team up to re-contain breached anomalies like SCP-173 and SCP-096.</li>
+    </ul>
+    <p>Built so far: blinking and line of sight, SCP-173 and SCP-096, SCP-914, keycard doors, power cuts, the facility economy and the role wheel.</p>
+    <p class="note">The game is being built in Unreal Engine 5, so there is nothing to play in the browser yet. Check back here for updates.</p>
+  </section>
+
+  <a class="back" href="../index.html">← Back to Game Vault</a>
+</main>
+<script>
+(function(){
+  var KEY='gv-code-scp-unified';
+  var lock=document.getElementById('lock'),inside=document.getElementById('inside'),err=document.getElementById('err'),code=document.getElementById('code');
+  function open(){lock.hidden=true;inside.hidden=false}
+  try{if(sessionStorage.getItem(KEY)==='1'){open();return}}catch(e){}
+  code.focus();
+  lock.addEventListener('submit',function(e){
+    e.preventDefault();
+    if(code.value.trim().toLowerCase()==='noodle'){try{sessionStorage.setItem(KEY,'1')}catch(e){}open()}
+    else{err.textContent='Wrong code. Try again.';code.select()}
+  });
+})();
+</script>
+</body>
+</html>
