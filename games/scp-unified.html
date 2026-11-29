@@ -40,13 +40,13 @@ h2{font-size:26px;margin:0 0 8px}
   <div class="box">
     <span class="stamp">WORK IN PROGRESS</span>
     <h1>SCP UNIFIED</h1>
-    <p class="sub">The power just failed at Site-19. Some of the anomalies are loose.</p>
+    <p class="sub">The power just failed at Site-19. Five anomalies are loose: SCP-173, SCP-096, SCP-939, SCP-106 and the friendly SCP-131.</p>
     <div class="roles">
-      <button class="role" type="button" data-role="d"><b>D-Class: escape</b>Find a keycard, upgrade it in SCP-914, and reach the exit gate. Don't take your eyes off SCP-173, and never look at SCP-096's face.</button>
+      <button class="role" type="button" data-role="d"><b>D-Class: escape</b>Find a keycard, upgrade it in SCP-914, and reach the exit gate. Don't take your eyes off SCP-173, never look at SCP-096's face, sneak past the blind SCP-939, and keep moving: SCP-106 walks through walls.</button>
       <button class="role" type="button" data-role="m"><b>MTF: re-contain</b>Your visor blurs SCP-096's face while the battery lasts. Stare down SCP-173 to tether it, and bag SCP-096 from behind.</button>
       <button class="role" type="button" disabled><b>Site Director: coming soon</b>Run the budget, doors and power from the control room.</button>
     </div>
-    <p class="keys"><kbd>W A S D</kbd> move &nbsp; <kbd>Mouse</kbd> look &nbsp; <kbd>Shift</kbd> sprint &nbsp; <kbd>E</kbd> use / hold to contain &nbsp; <kbd>Space</kbd> blink (hold to keep eyes shut) &nbsp; <kbd>V</kbd> visor (MTF) &nbsp; <kbd>R</kbd> restart</p>
+    <p class="keys"><kbd>W A S D</kbd> move &nbsp; <kbd>Mouse</kbd> look &nbsp; <kbd>Shift</kbd> sprint (loud) &nbsp; <kbd>C</kbd> sneak (silent) &nbsp; <kbd>E</kbd> use / hold to contain &nbsp; <kbd>Space</kbd> blink (hold to keep eyes shut) &nbsp; <kbd>V</kbd> visor (MTF) &nbsp; <kbd>R</kbd> restart</p>
     <p class="keys" id="touchnote" hidden>This game needs a keyboard and mouse.</p>
   </div>
 </div>
@@ -107,9 +107,13 @@ function newGame(r){
     pl:{x:m?40.5:3.5,y:m?3.5:2.5,a:m?Math.PI:Math.PI/2,clear:m?5:0,blink:1,shut:0,hold:false,stam:1,visor:m,bat:1},
     s173:{x:6.5,y:14.5,tx:6,ty:14,on:false,contained:false,scrape:0,moving:false},
     s096:{x:18.5,y:13.5,tx:18,ty:13,face:Math.PI*.5,faceT:0,wanderT:0,st:'calm',stT:0,exp:0,contained:false,doorWait:0,lastDoor:-1},
+    s939:{x:37.5,y:15.5,tx:37,ty:15,st:'idle',heard:null,hf:null,hfT:0,searchT:0,wanderT:0},
+    s106:{x:0,y:0,on:false,trail:[],trailT:0},
+    pod:{x:31.5,y:14.5,follow:false,hist:[]},
     field:null,fieldT:0};
   msg(m?'MTF Epsilon: re-contain SCP-173 and SCP-096.':'You are D-9341. The cell doors are open. Get out.',5);
   msg(m?'Hold E near a calm SCP-096 from behind to bag it.':'Concrete is scraping somewhere below...',5);
+  msg('Tip: find SCP-131, the little eye in the bottom-right pen. It watches SCP-173 for you.',6);
   state='play';
   document.getElementById('menu').hidden=true;document.getElementById('end').hidden=true;
 }
@@ -125,7 +129,7 @@ function updDoors(){
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=tile(x,y);if(!isDoor(c))continue;
     const cx=x+.5,cy=y+.5;
     if(p.clear>=+c&&Math.hypot(p.x-cx,p.y-cy)<1.8)openDoors.add(y*W+x);
-    for(const s of[G.s173,G.s096])if(!s.contained&&Math.hypot(s.x-cx,s.y-cy)<1.3)openDoors.add(y*W+x);}
+    for(const s of[G.s173,G.s096,G.s939])if(!s.contained&&Math.hypot(s.x-cx,s.y-cy)<1.3)openDoors.add(y*W+x);}
 }
 function los(ax,ay,bx,by){const d=Math.hypot(bx-ax,by-ay),n=Math.ceil(d/.1);for(let i=1;i<n;i++){const t=i/n;if(opaque(Math.floor(ax+(bx-ax)*t),Math.floor(ay+(by-ay)*t)))return false}return true}
 const FOV=()=>role==='m'?Math.PI*.62:Math.PI*.56;
@@ -163,7 +167,9 @@ function update(dt){
   let mx=(keys.has('d')?1:0)-(keys.has('a')?1:0),my=(keys.has('s')?1:0)-(keys.has('w')?1:0);
   const sprint=keys.has('shift')&&p.stam>0&&(mx||my);
   p.stam=Math.max(0,Math.min(1,p.stam+(sprint?-dt/3:dt/5)));
-  if(mx||my){const l=Math.hypot(mx,my),sp=(sprint?5:3.3)*dt;moveP(mx/l*sp,0);moveP(0,my/l*sp)}
+  const sneak=keys.has('c')&&!sprint;
+  p.noise=(mx||my)?(sprint?8:sneak?0:3.5):0;
+  if(mx||my){const l=Math.hypot(mx,my),sp=(sprint?5:sneak?1.8:3.3)*dt;moveP(mx/l*sp,0);moveP(0,my/l*sp)}
   // blink
   if(p.shut>0)p.shut-=dt;
   else if(!p.hold){p.blink-=dt/(role==='m'?9:7);if(p.blink<=0){p.blink=1;p.shut=.35}}
@@ -180,7 +186,7 @@ function update(dt){
   if(role==='d'&&tile(Math.floor(p.x),Math.floor(p.y))==='G')return finish(true,'You escaped Site-19 in '+Math.round(G.t)+' seconds.');
   // field
   G.fieldT-=dt;if(G.fieldT<=0||!G.field){G.field=bfs(Math.floor(p.x),Math.floor(p.y));G.fieldT=.2}
-  upd173(dt);upd096(dt);
+  updPod(dt);upd173(dt);upd096(dt);upd939(dt);upd106(dt);if(state!=='play')return;
   // containment (hold E)
   let target=null;
   if(keys.has('e')&&role==='m'){
@@ -194,13 +200,18 @@ function update(dt){
   // messages
   if(G.msgs.length){G.msgs[0].d-=dt;if(G.msgs[0].d<=0)G.msgs.shift()}
 }
-function moveP(dx,dy){const p=G.pl,r=.28;const nx=p.x+dx,ny=p.y+dy;
-  for(let y=Math.floor(ny-r);y<=Math.floor(ny+r);y++)for(let x=Math.floor(nx-r);x<=Math.floor(nx+r);x++)if(solidFor(x,y))return;
-  p.x=nx;p.y=ny}
+function freeAt(nx,ny){const r=.28;for(let y=Math.floor(ny-r);y<=Math.floor(ny+r);y++)for(let x=Math.floor(nx-r);x<=Math.floor(nx+r);x++)if(solidFor(x,y))return false;return true}
+function moveP(dx,dy){const p=G.pl;
+  if(freeAt(p.x+dx,p.y+dy)){p.x+=dx;p.y+=dy;return}
+  /* slide into doorways: nudge toward the centre of the tile ahead */
+  const n=Math.abs(dx+dy)*.6;
+  if(dx===0){const c=Math.floor(p.x)+.5,m=Math.sign(c-p.x)*Math.min(n,Math.abs(c-p.x));if(m&&freeAt(p.x+m,p.y))p.x+=m}
+  else{const c=Math.floor(p.y)+.5,m=Math.sign(c-p.y)*Math.min(n,Math.abs(c-p.y));if(m&&freeAt(p.x,p.y+m))p.y+=m}}
 
 function upd173(dt){const s=G.s173,p=G.pl;if(s.contained){s.moving=false;return}
   if(!s.on){if(G.t>(role==='m'?2:7))s.on=true;else return}
-  const seen=eyesOpen()&&inView(s);
+  const pd=G.pod,podSees=pd.follow&&dist(pd,s)<8&&los(pd.x,pd.y,s.x,s.y);s.podSees=podSees;
+  const seen=(eyesOpen()&&inView(s))||podSees;
   s.moving=false;
   if(!seen){const far=G.field[s.ty*W+s.tx]>16;const sp=far?2.5:6.5;
     if(Math.floor(s.x)===Math.floor(p.x)&&Math.floor(s.y)===Math.floor(p.y)){const dx=p.x-s.x,dy=p.y-s.y,d=Math.hypot(dx,dy)||1;s.x+=dx/d*Math.min(d,sp*dt);s.y+=dy/d*Math.min(d,sp*dt);s.moving=true}
@@ -208,6 +219,25 @@ function upd173(dt){const s=G.s173,p=G.pl;if(s.contained){s.moving=false;return}
   if(s.moving&&dist(s,p)<9){s.scrape-=dt;if(s.scrape<=0){noise(.18,350,.18,2);s.scrape=.22}}
   if(dist(s,p)<.55)finish(false,'SCP-173 got you while you weren\'t looking. Keep it in sight, and only blink when you have to.');
 }
+function updPod(dt){const d=G.pod,p=G.pl;
+  if(!d.follow){if(dist(d,p)<.8){d.follow=true;tone(988,.12,.12);tone(1318,.15,.1,'sine',.1);msg('SCP-131 likes you! It follows you and keeps its eye on SCP-173, so you can blink.',5)}return}
+  d.hist.push([p.x,p.y]);if(d.hist.length>24){const q=d.hist.shift();d.x+=(q[0]-d.x)*.5;d.y+=(q[1]-d.y)*.5}}
+function upd939(dt){const s=G.s939,p=G.pl;
+  if(p.noise>0&&dist(s,p)<p.noise&&!(s.heard&&Math.abs(s.heard.x-p.x)<.5&&Math.abs(s.heard.y-p.y)<.5)){
+    if(s.st!=='hunt'){noise(.5,260,.2,3);msg('Something with many voices heard you...',2.5)}
+    s.st='hunt';s.heard={x:Math.floor(p.x)+.5,y:Math.floor(p.y)+.5};s.searchT=4}
+  if(s.st==='hunt'){s.hfT-=dt;if(s.hfT<=0||!s.hf){s.hf=bfs(Math.floor(s.heard.x),Math.floor(s.heard.y));s.hfT=.3}
+    if(Math.floor(s.x)===Math.floor(p.x)&&Math.floor(s.y)===Math.floor(p.y)){const dx=p.x-s.x,dy=p.y-s.y,d=Math.hypot(dx,dy)||1;s.x+=dx/d*Math.min(d,3.9*dt);s.y+=dy/d*Math.min(d,3.9*dt)}
+    else if(!stepAlong(s,s.hf,3.9,dt)){s.searchT-=dt;if(s.searchT<=0){s.st='return';s.hf=bfs(37,15)}}}
+  else if(s.st==='return'){if(!stepAlong(s,s.hf,1.2,dt))s.st='idle'}
+  else{s.wanderT-=dt;if(s.wanderT<=0){s.wanderT=4+Math.random()*4;s.hf=bfs(29+Math.floor(Math.random()*13),[11,14,15,18][Math.floor(Math.random()*4)])}if(s.hf)stepAlong(s,s.hf,.8,dt)}
+  if(dist(s,p)<.55)finish(false,'SCP-939 found you. It is blind, so sneak with C near it and never sprint.');}
+function upd106(dt){const s=G.s106,p=G.pl;
+  if(!s.on){if(G.t>(role==='m'?35:60)){s.on=true;let best=null;for(let i=0;i<200;i++){const x=1+Math.floor(Math.random()*(W-2)),y=1+Math.floor(Math.random()*(H-2));if(tile(x,y)==='.'&&Math.hypot(x-p.x,y-p.y)>14){best=[x,y];break}}
+    if(!best)best=[2,17];s.x=best[0]+.5;s.y=best[1]+.5;msg('A low, old laugh echoes through the walls. SCP-106 is loose. Keep moving!',5);tone(70,2.5,.25,'sawtooth')}return}
+  const dx=p.x-s.x,dy=p.y-s.y,d=Math.hypot(dx,dy)||1,sp=1.05*dt;s.x+=dx/d*sp;s.y+=dy/d*sp;
+  s.trailT-=dt;if(s.trailT<=0){s.trailT=.6;s.trail.push([s.x,s.y]);if(s.trail.length>50)s.trail.shift()}
+  if(d<.55)finish(false,'SCP-106 dragged you into its pocket dimension. It is slow, but it never stops and walks through walls.');}
 function faceVisible(){const s=G.s096,p=G.pl;if(s.contained||!eyesOpen())return false;
   if(Math.abs(angDiff(Math.atan2(p.y-s.y,p.x-s.x),s.face))>1.15)return false;
   return inView(s,G.blackout>0?3:11)}
@@ -251,7 +281,7 @@ function draw(){
   }
   // labels
   ctx.fillStyle='rgba(224,176,32,.55)';ctx.font=`${T*.32}px monospace`;ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText('SCP-914',23*T,4.4*T);ctx.fillText('EXIT',36*T,1.6*T);ctx.fillText('CELLS',3.5*T,4.8*T);ctx.fillText('SCP-173',6.5*T,11.6*T);ctx.fillText('SCP-096',18.5*T,11.6*T);
+  ctx.fillText('SCP-914',23*T,4.4*T);ctx.fillText('EXIT',36*T,1.6*T);ctx.fillText('CELLS',3.5*T,4.8*T);ctx.fillText('SCP-173',6.5*T,11.6*T);ctx.fillText('SCP-096',18.5*T,11.6*T);ctx.fillText('SCP-939 PEN',33.5*T,11.6*T);
   // keycard
   if(G.keycard){const X=18.5*T,Y=16.5*T,b=Math.sin(G.t*4)*2;ctx.fillStyle='#3a7bd5';ctx.fillRect(X-T*.22,Y-T*.14+b,T*.44,T*.28);ctx.fillStyle='#fff';ctx.fillRect(X-T*.16,Y-T*.06+b,T*.12,T*.12)}
   // SCPs
@@ -266,6 +296,11 @@ function draw(){
     if(s9.contained){ctx.fillStyle='#6b5a3c';ctx.beginPath();ctx.arc(X,Y,r*.95,0,TAU);ctx.fill()}
     else if(role==='m'&&p.visor&&p.bat>=.5&&eyesOpen()){ctx.fillStyle='#000';for(let i=0;i<9;i++)ctx.fillRect(fx-r*.6+(i%3)*r*.4,fy-r*.6+((i/3)|0)*r*.4,r*.38,r*.38)}
     else{ctx.fillStyle='#111';ctx.beginPath();ctx.arc(fx+Math.cos(f+1.57)*r*.25,fy+Math.sin(f+1.57)*r*.25,r*.12,0,TAU);ctx.arc(fx-Math.cos(f+1.57)*r*.25,fy-Math.sin(f+1.57)*r*.25,r*.12,0,TAU);ctx.fill();ctx.fillRect(fx-r*.12,fy-r*.12,r*.24,r*.24)}}
+  // SCP-106 trail, 131, 939, 106
+  ctx.fillStyle='rgba(20,30,10,.55)';for(const t of G.s106.trail)if(canSee({x:t[0],y:t[1]})){ctx.beginPath();ctx.arc(t[0]*T,t[1]*T,T*.22,0,TAU);ctx.fill()}
+  const pd=G.pod;if(canSee(pd)){const X=pd.x*T,Y=pd.y*T,r=T*.2;ctx.fillStyle='#e07a20';ctx.beginPath();ctx.arc(X,Y,r,0,TAU);ctx.fill();const ea=Math.atan2(G.s173.y-pd.y,G.s173.x-pd.x);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(X+Math.cos(ea)*r*.3,Y+Math.sin(ea)*r*.3,r*.55,0,TAU);ctx.fill();ctx.fillStyle='#111';ctx.beginPath();ctx.arc(X+Math.cos(ea)*r*.5,Y+Math.sin(ea)*r*.5,r*.25,0,TAU);ctx.fill()}
+  const s3=G.s939;if(canSee(s3)){const X=s3.x*T,Y=s3.y*T,r=T*.36;ctx.fillStyle='#8e1a17';ctx.beginPath();ctx.ellipse(X,Y,r*1.2,r*.8,Math.atan2(G.pl.y-s3.y,G.pl.x-s3.x),0,TAU);ctx.fill();ctx.fillStyle='#e8d0c0';for(let i=-2;i<=2;i++){ctx.fillRect(X-r*.1+i*r*.25,Y-r*.15,r*.12,r*.3)}}
+  const s6=G.s106;if(s6.on&&canSee(s6)){const X=s6.x*T,Y=s6.y*T,r=T*.33;ctx.fillStyle='#1d2414';ctx.beginPath();ctx.arc(X,Y,r*1.4,0,TAU);ctx.fill();ctx.fillStyle='#3d3a2a';ctx.beginPath();ctx.arc(X,Y,r,0,TAU);ctx.fill();ctx.fillStyle='#d8d0a0';ctx.fillRect(X-r*.4,Y-r*.2,r*.2,r*.2);ctx.fillRect(X+r*.2,Y-r*.2,r*.2,r*.2)}
   // player
   ctx.fillStyle=role==='m'?'#2d4a6b':'#e07a20';ctx.beginPath();ctx.arc(p.x*T,p.y*T,T*.28,0,TAU);ctx.fill();
   ctx.fillStyle='#f1d3b0';ctx.beginPath();ctx.arc(p.x*T+Math.cos(p.a)*T*.14,p.y*T+Math.sin(p.a)*T*.14,T*.12,0,TAU);ctx.fill();
@@ -295,6 +330,7 @@ function hud(){const p=G.pl,s1=G.s173,s9=G.s096;
   bar(14,y,w,'Stamina',p.stam,'#7bd389');y-=36;
   if(role==='m'){bar(14,y,w,'Visor '+(p.visor?'on':'off')+(p.bat<.5&&p.bat>0?' (low: slow)':''),p.bat,p.bat<.5?'#e0452f':'#25b8ff');y-=36}
   ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(10,y-18,w+8,26);ctx.fillStyle=p.clear?['#888','#3a7bd5','#d58a3a','#c0392b','#9b59b6','#e0b020'][p.clear]:'#888';ctx.font='bold 14px monospace';ctx.textAlign='left';ctx.fillText(p.clear?'Keycard: Level '+p.clear:'Keycard: none',14,y);
+  if(p.noise===0&&keys.has('c')){ctx.fillStyle='#7bd389';ctx.font='13px monospace';ctx.fillText('Sneaking (silent)',14,y-26)}
   // objective
   let obj;
   if(role==='d')obj=p.clear<1?'Find a keycard (SCP-096\'s room, below)':p.clear<3?'Refine your keycard in SCP-914 (top middle)':'Reach the EXIT gate (top right, Level 3 door)';
@@ -303,6 +339,7 @@ function hud(){const p=G.pl,s1=G.s173,s9=G.s096;
   // prompt
   let pr='';
   if(role==='d'&&Math.hypot(p.x-23,p.y-3)<2.3)pr=G.busy914>0?'SCP-914 is refining...':'E: put keycard in SCP-914 (setting: Fine)';
+  if(G.s173.podSees&&!G.s173.contained&&dist(p,G.s173)<9&&!pr)pr='SCP-131 is watching SCP-173. Safe to blink.';
   if(role==='m'){if(!s1.contained&&dist(p,s1)<1.7)pr='Hold E while looking at SCP-173';else if(!s9.contained&&dist(p,s9)<1.4)pr=s9.st==='calm'?'Hold E to bag SCP-096':'Too dangerous now!'}
   if(G.contain>0){const need=G.containWhat==='173'?2.5:2;pr='Containing... '+Math.round(G.contain/need*100)+'%'}
   if(pr){ctx.font='15px monospace';ctx.textAlign='center';const w2=ctx.measureText(pr).width+20;ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(cw/2-w2/2,ch-76,w2,28);ctx.fillStyle='#fff';ctx.fillText(pr,cw/2,ch-57)}
