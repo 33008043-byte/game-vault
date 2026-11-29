@@ -2,373 +2,638 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SCP Unified (work in progress)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Site-19: Containment Breach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE: tense, clinical facility horror, kid-friendly (no gore).
-   IDEA: a Foundation site seen through your own eyes and flashlight.
-   PICTURE: a top-down facility that is dark except for what you are looking at.
-   COLOUR and TYPE: concrete greys, hazard yellow accent, alarm red; monospace terminal type.
-   LAYOUT: full-screen game canvas, HUD in the corners, menus as centred terminal panels. */
-:root{color-scheme:dark}
+/* VOICE: clinical, cold, Foundation-issue; danger shown only through red and light.
+   IDEA: a Foundation incident terminal laid over a first-person camera feed.
+   PICTURE: the live 3D facility itself, full screen.
+   COLOUR and TYPE: near-black, sterile white, hazard yellow, alarm red; Barlow Condensed + IBM Plex Sans.
+   LAYOUT: game fills the viewport; HUD hugs corners; command view and database dock as panels. */
+:root{color-scheme:dark;--ink:#e9ece8;--dim:#9aa3a6;--red:#e0372b;--yel:#e6b622;--grn:#4ccf74;--bg:#07090a}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:#050606;color:#d8e0dc;font:16px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow:hidden}
-canvas{display:block;width:100vw;height:100vh;cursor:crosshair}
-.panel{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(5,6,6,.82)}
-.box{max-width:620px;width:100%;max-height:calc(100vh - 32px);overflow:auto;border:2px solid #2c3632;background:#121615;padding:clamp(18px,4vw,34px);border-radius:6px}
-.stamp{display:inline-block;border:2px solid #e0b020;color:#e0b020;padding:3px 10px;font-weight:700;transform:rotate(-2deg);margin-bottom:12px;font-size:14px}
-h1{font-size:clamp(28px,6vw,42px);margin:0 0 4px;line-height:1.05}
-h2{font-size:26px;margin:0 0 8px}
-.sub{color:#8fa39a;margin:0 0 18px}
-.roles{display:grid;gap:10px;margin:0 0 18px}
-.role{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:#0b0d0e;border:2px solid #2c3632;border-radius:6px;padding:12px 14px;cursor:pointer;min-height:44px}
-.role b{display:block;color:#e0b020;font-size:17px}
-.role:hover:not(:disabled),.role:focus-visible{border-color:#e0b020;outline:none}
-.role:disabled{opacity:.5;cursor:not-allowed}
-.keys{color:#8fa39a;font-size:14px;margin:0}
-.keys kbd{background:#232b28;border:1px solid #3a4641;border-radius:3px;padding:0 5px;color:#fff}
-.btn{font:inherit;font-weight:700;padding:10px 18px;border-radius:4px;border:0;background:#e0b020;color:#1a1400;cursor:pointer;min-height:44px;text-decoration:none;display:inline-block;margin:6px 8px 0 0}
-.btn.ghost{background:transparent;color:#d8e0dc;border:2px solid #2c3632}
-.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
-[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;pointer-events:none}
+#obj{top:16px;left:18px;max-width:min(430px,62vw);text-shadow:0 1px 3px #000}
+#obj h2{font:800 22px/1.05 "Barlow Condensed",sans-serif;margin:0 0 6px}
+#obj p{margin:2px 0;color:var(--dim);font-size:14px}#obj p.on{color:var(--ink)}
+#inv{top:16px;right:18px;text-align:right;font:600 17px/1.3 "Barlow Condensed",sans-serif;text-shadow:0 1px 3px #000}
+#inv .lvl{font-size:30px;color:var(--yel)}#fx{font:400 13px "IBM Plex Sans",sans-serif;color:var(--dim)}
+#slots{bottom:20px;left:18px;display:flex;gap:6px;flex-wrap:wrap;max-width:min(520px,45vw)}
+.slot{min-width:84px;padding:5px 8px;background:#0b0f10cc;border:1px solid #ffffff22;border-radius:4px;font-size:12px;line-height:1.25}
+.slot b{display:block;color:var(--dim);font-weight:600}.slot.sel{border-color:var(--yel)}.slot.sel b{color:var(--yel)}
+#msg{top:21%;left:50%;transform:translateX(-50%);font:800 clamp(20px,3vw,30px)/1.1 "Barlow Condensed",sans-serif;text-align:center;width:min(780px,90vw);text-shadow:0 2px 8px #000;opacity:0;transition:opacity .4s}
+#prompt{bottom:25%;left:50%;transform:translateX(-50%);background:#0b0f10cc;border:1px solid #ffffff22;padding:6px 14px;border-radius:4px;font-weight:600;display:none;white-space:nowrap}
+#cross{top:50%;left:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff9}
+#bars{bottom:20px;left:50%;transform:translateX(-50%);width:min(320px,40vw);display:grid;gap:5px}
+.bar{height:6px;background:#ffffff18;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;width:100%;background:var(--ink)}
+#hpbar i{background:var(--red)}#stambar i{background:#6fb0c8}#batbar i{background:var(--yel)}#mutbar i{background:#b04ad0}
+.lab{display:flex;justify-content:space-between;font-size:12px;color:var(--dim)}
+#lid{inset:0;background:#000;opacity:0}
+#alarm{inset:0;box-shadow:inset 0 0 160px 40px #c8100099;opacity:0}
+#hurt{inset:0;background:radial-gradient(ellipse at center,transparent 45%,#8a0000aa 100%);opacity:0}
+.panel{position:fixed;top:0;right:0;bottom:0;width:min(370px,92vw);background:#0b0e10f2;border-left:1px solid #ffffff1c;padding:18px;display:none;overflow:auto;z-index:3}
+.panel h3{font:800 26px/1.05 "Barlow Condensed",sans-serif;margin:0 0 4px}
+.sub{color:var(--dim);font-size:13px;margin:0 0 12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #ffffff12}
+.st{font-size:12px;color:var(--dim)}
+#log{font-size:12px;color:#ff8f86;min-height:18px}
+button{font:600 14px "IBM Plex Sans",sans-serif;color:#0a0a0a;background:var(--ink);border:0;border-radius:4px;padding:9px 12px;min-height:40px;cursor:pointer;flex:none}
+button.warn{background:var(--yel)}button.red{background:var(--red);color:#fff}button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
+#funds{font:800 30px/1 "Barlow Condensed",sans-serif;color:var(--yel)}
+#db{left:0;right:0;width:auto;max-width:980px;margin:0 auto;border:0}
+#db .tier{font:800 20px "Barlow Condensed",sans-serif;margin:18px 0 6px;color:var(--yel)}
+#db .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}
+#db .e{background:#121719;border:1px solid #ffffff14;border-radius:6px;padding:10px 12px}
+#db .e h4{margin:0 0 2px;font:800 18px/1.1 "Barlow Condensed",sans-serif}
+#db .e p{margin:4px 0 0;font-size:13px;color:#c5cbcc}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:9px;background:#24402d;color:var(--grn)}
+.tag.off{background:#2a2f31;color:var(--dim)}
+#pad{position:fixed;inset:0;display:none;place-items:center;background:#000a;z-index:4}
+#pad .box{background:#14191b;border:1px solid #ffffff22;border-radius:8px;padding:20px;width:min(420px,92vw)}
+#pad input{width:100%;font:16px "IBM Plex Sans",sans-serif;padding:12px;border-radius:4px;border:1px solid #ffffff33;background:#0a0d0e;color:var(--ink);margin:10px 0}
+.screen{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#151b1e 0,#050607 70%);z-index:5;padding:20px;overflow:auto}
+.card{max-width:680px;width:100%}
+.card h1{font:800 clamp(40px,7vw,64px)/1 "Barlow Condensed",sans-serif;margin:0 0 6px;text-wrap:balance}
+.card h1 b{color:var(--red);font-weight:800}
+.card .tg{color:var(--dim);margin:0 0 18px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:5px 18px;margin:0 0 20px;font-size:14px}
+.keys span b{display:inline-block;min-width:54px;color:var(--yel);font-weight:600}
+.big{font-size:18px;padding:14px 26px}
+.note{color:var(--dim);font-size:13px;margin-top:14px}
+#end{display:none}
+@media(max-width:700px){#obj p{font-size:12px}#slots{max-width:90vw;bottom:100px}#bars{bottom:20px;width:70vw}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-
-<div class="panel" id="menu">
-  <div class="box">
-    <span class="stamp">WORK IN PROGRESS</span>
-    <h1>SCP UNIFIED</h1>
-    <p class="sub">The power just failed at Site-19. Five anomalies are loose: SCP-173, SCP-096, SCP-939, SCP-106 and the friendly SCP-131.</p>
-    <div class="roles">
-      <button class="role" type="button" data-role="d"><b>D-Class: escape</b>Find a keycard, upgrade it in SCP-914, and reach the exit gate. Don't take your eyes off SCP-173, never look at SCP-096's face, sneak past the blind SCP-939, and keep moving: SCP-106 walks through walls.</button>
-      <button class="role" type="button" data-role="m"><b>MTF: re-contain</b>Your visor blurs SCP-096's face while the battery lasts. Stare down SCP-173 to tether it, and bag SCP-096 from behind.</button>
-      <button class="role" type="button" disabled><b>Site Director: coming soon</b>Run the budget, doors and power from the control room.</button>
-    </div>
-    <p class="keys"><kbd>W A S D</kbd> move &nbsp; <kbd>Mouse</kbd> look &nbsp; <kbd>Shift</kbd> sprint (loud) &nbsp; <kbd>C</kbd> sneak (silent) &nbsp; <kbd>E</kbd> use / hold to contain &nbsp; <kbd>Space</kbd> blink (hold to keep eyes shut) &nbsp; <kbd>V</kbd> visor (MTF) &nbsp; <kbd>R</kbd> restart</p>
-    <p class="keys" id="touchnote" hidden>This game needs a keyboard and mouse.</p>
-  </div>
+<div class="hud" id="alarm"></div><div class="hud" id="hurt"></div>
+<div class="hud" id="cross"></div>
+<div class="hud" id="obj"><h2 id="zone">SITE-19 · LIGHT CONTAINMENT</h2><div id="objlist"></div></div>
+<div class="hud" id="inv"><div>CLEARANCE</div><div class="lvl" id="lvl">NONE</div><div id="fx"></div></div>
+<div class="hud" id="slots"></div>
+<div class="hud" id="msg"></div>
+<div class="hud" id="prompt"></div>
+<div class="hud" id="bars">
+  <div class="lab"><span>Health</span><span id="bliplab">Blink [Space]</span></div><div class="bar" id="hpbar"><i></i></div>
+  <div class="bar" id="blinkbar"><i></i></div>
+  <div class="bar" id="stambar"><i></i></div>
+  <div class="bar" id="batbar" style="display:none"><i></i></div>
+  <div class="bar" id="mutbar" style="display:none"><i></i></div>
 </div>
-
-<div class="panel" id="end" hidden>
-  <div class="box">
-    <h2 id="endT"></h2>
-    <p class="sub" id="endM"></p>
-    <button class="btn" type="button" id="again">Try again</button>
-    <button class="btn ghost" type="button" id="toMenu">Change role</button>
-  </div>
+<div class="hud" id="lid"></div>
+<div class="panel" id="dir">
+  <h3>SITE DIRECTOR · COMMAND</h3>
+  <p class="sub">Time runs at 30% while you command. Your D-Class keeps looking where you left them.</p>
+  <div class="row"><div><div class="st">O5 operating funds</div><div id="funds">$1,000</div></div><div class="st" style="text-align:right">+$150 per safe<br>SCP-914 test</div></div>
+  <div class="row"><div><b>Site power grid</b><div class="st" id="pwrst">Online</div></div><button id="pwrbtn" class="warn">Cut power</button></div>
+  <div class="row"><div><b>MTF Epsilon-11</b><div class="st" id="mtfst">Standing by · $600</div></div><button id="mtfbtn">Dispatch</button></div>
+  <div class="row"><div><b>Femur Breaker (SCP-106)</b><div class="st" id="fbst">Needs a D-Class volunteer · $300</div></div><button id="fbbtn" class="red">Activate</button></div>
+  <div class="row"><div><b>SCP-079 network</b><div class="st" id="n79">Dormant</div></div><button id="b79">Isolate · $500</button></div>
+  <div id="log"></div>
+  <div id="doorlist"></div>
+  <p class="sub" style="margin-top:12px">Locked doors stop SCP-173, SCP-049 and SCP-939. They don't stop SCP-106 or an enraged SCP-096.</p>
+  <button id="backbtn" style="width:100%">Return to D-Class [Tab]</button>
 </div>
-
+<div class="panel" id="db"><h3>FOUNDATION DATABASE · SITE-19 ROSTER</h3><p class="sub">Green entries are playable in this browser version. Grey entries are built in the full Unreal Engine C++ project only (too heavy for the browser). [I] to close.</p><div id="dblist"></div><button id="dbclose" style="margin-top:16px">Close [I]</button></div>
+<div id="pad"><div class="box"><h3 style="font:800 24px 'Barlow Condensed',sans-serif;margin:0">SCP-294 · Coffee Machine</h3><div class="st">One coin per cup. Type any liquid.</div>
+  <form id="padf"><input id="padin" maxlength="40" autocomplete="off" placeholder="e.g. coffee, adrenaline, liquid courage, acid"><div style="display:flex;gap:8px"><button type="submit" class="warn">Dispense</button><button type="button" id="padx">Walk away</button></div></form></div></div>
+<div class="screen" id="start"><div class="card">
+  <h1>SITE-19 <b>CONTAINMENT BREACH</b></h1>
+  <p class="tg">You are D-9341. SCP-173 is about to get loose, and it won't be the last. Raise your clearance with SCP-914, get through Heavy Containment and reach the Gate A elevator. Switch to the Site Director at any time.</p>
+  <div class="keys">
+    <span><b>WASD</b>Move</span><span><b>Mouse</b>Look</span><span><b>Shift</b>Sprint (loud)</span><span><b>C</b>Crouch (silent)</span>
+    <span><b>E</b>Interact</span><span><b>G</b>Use item</span><span><b>1–8</b>Select item</span><span><b>Space</b>Blink now</span>
+    <span><b>Q (hold)</b>Close eyes</span><span><b>F</b>Flashlight</span><span><b>Tab</b>Site Director</span><span><b>I</b>Database</span>
+  </div>
+  <button class="big" id="go">Enter Site-19</button>
+  <p class="note">Keep SCP-173 in sight. Don't look at SCP-096's face. Walk quietly near SCP-939. Needs a keyboard and mouse.</p>
+</div></div>
+<div class="screen" id="end"><div class="card"><h1 id="endt">TERMINATED</h1><p class="tg" id="endd"></p><button class="big" id="again">Run it again</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
-const MAP=[
-'############################################',
-'#......#.........#..........#..............#',
-'#......#.........#....MM....#..............#',
-'#......#.........#....MM....#..............G',
-'#......#.........#..........#..............#',
-'#......#.........#..........#..............#',
-'###.#######.########1##########3############',
-'#..........................................#',
-'#..........................................#',
-'#..........................................#',
-'######.###########.#############.###########',
-'#...........#...........#..................#',
-'#...........#...........#..##....##....##..#',
-'#...........#...........#..##....##....##..#',
-'#...........#...........#..................#',
-'#...........#...........#..................#',
-'#...........#...........#..##....##....##..#',
-'#...........#...........#..##....##....##..#',
-'#...........#...........#..................#',
-'############################################'];
-const W=MAP[0].length,H=MAP.length,TAU=Math.PI*2;
-const cv=document.getElementById('c'),ctx=cv.getContext('2d');
-const dk=document.createElement('canvas'),dctx=dk.getContext('2d');
-let cw=0,ch=0,dpr=1,T=40;
-function resize(){dpr=Math.min(2,window.devicePixelRatio||1);cw=innerWidth;ch=innerHeight;for(const c of[cv,dk]){c.width=cw*dpr;c.height=ch*dpr}T=Math.max(28,Math.min(48,Math.min(cw,ch)/15))}
-addEventListener('resize',resize);resize();
+const $=id=>document.getElementById(id);
+const S=4,W=34,H=32,WH=3.6;
+// ================= MAP =================
+const G=[];for(let y=0;y<H;y++)G.push(new Array(W).fill(1));
+const carve=(x0,y0,x1,y1)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)G[y][x]=0;};
+// LCZ
+carve(1,1,7,3);carve(1,5,22,6);carve(1,8,6,12);carve(9,1,13,3);carve(15,1,22,3);carve(9,8,13,11);carve(16,8,22,12);
+carve(8,7,8,14);carve(14,7,14,14);carve(8,14,14,14);carve(1,14,6,16);carve(9,16,13,18);
+// HCZ
+carve(16,14,32,15);carve(16,17,20,21);carve(22,17,26,21);carve(28,17,32,21);carve(24,8,28,12);carve(30,8,32,12);
+// Pocket dimension (SCP-106)
+carve(1,25,20,25);carve(1,25,1,30);carve(1,30,12,30);carve(12,27,12,30);carve(5,27,12,27);carve(5,27,5,29);carve(3,28,5,28);
+carve(16,25,16,27);carve(16,27,20,27);carve(20,27,20,30);carve(9,25,9,26);carve(18,29,20,29);carve(14,28,14,30);carve(14,30,18,30);
+for(let x=17;x<=20;x++)G[1][x]=2;
+const doors=[
+ {x:4,y:4,lvl:0,name:"D-Class Cell Block"},{x:3,y:7,lvl:9,name:"SCP-173 Chamber"},{x:11,y:4,lvl:0,name:"Research Office 2"},
+ {x:18,y:4,lvl:1,name:"SCP-914 Chamber"},{x:11,y:7,lvl:0,jam:true,name:"Storage B"},{x:19,y:7,lvl:3,name:"Checkpoint HCZ-A"},
+ {x:7,y:14,lvl:0,name:"Staff Breakroom"},{x:11,y:15,lvl:2,name:"SCP-012 Chamber"},{x:19,y:13,lvl:3,name:"HCZ Inner Bulkhead"},
+ {x:18,y:16,lvl:3,name:"SCP-096 Cell"},{x:24,y:16,lvl:3,name:"SCP-049 Chamber"},{x:30,y:16,lvl:3,name:"Femur Breaker & Medical"},
+ {x:26,y:13,lvl:9,name:"SCP-106 Chamber"},{x:31,y:13,lvl:4,name:"Gate A Elevator"}
+].map(d=>Object.assign(d,{open:false,locked:false}));
+doors.forEach(d=>{G[d.y][d.x]=3;d.vert=G[d.y][d.x-1]!==1;});
+const doorAt=(x,y)=>doors.find(d=>d.x===x&&d.y===y);
+const tl=(wx,wz)=>[Math.floor(wx/S),Math.floor(wz/S)];
+const ctr=t=>t*S+S/2;
+const inHCZ=(x,z)=>{const[t,u]=tl(x,z);return u>=13&&u<=22&&t>=15||(u>=8&&u<=12&&t>=24);};
+const inPocket=z=>z>24*S;
+function solid(tx,ty,pass){if(tx<0||ty<0||tx>=W||ty>=H)return true;const g=G[ty][tx];if(g===0)return false;
+ if(g===3){const d=doorAt(tx,ty);return !(d.open||(d.jam&&pass));}return true;}
+function blocked(x,z,r,c){for(const[a,b]of[[-r,-r],[r,-r],[-r,r],[r,r]]){const[t,u]=tl(x+a,z+b);if(solid(t,u,c))return true;}return false;}
+function los(x0,z0,x1,z1){const dx=x1-x0,dz=z1-z0,n=Math.ceil(Math.hypot(dx,dz)/0.25);
+ for(let i=1;i<n;i++){const[t,u]=tl(x0+dx*i/n,z0+dz*i/n);const g=G[u]&&G[u][t];if(g===1||g===2||g===undefined)return false;if(g===3&&!doorAt(t,u).open)return false;}return true;}
+// mode 0: open doors only. 1: opens unlocked doors. 2: any door.
+function bfs(sx,sy,tx,ty,mode){const k=(x,y)=>y*W+x,prev=new Map([[k(sx,sy),-1]]),q=[[sx,sy]];let qi=0;
+ while(qi<q.length){const[x,y]=q[qi++];if(x===tx&&y===ty)break;
+  for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+a,ny=y+b;if(prev.has(k(nx,ny)))continue;
+   let ok=!solid(nx,ny,mode>0);if(!ok&&G[ny]&&G[ny][nx]===3){const d=doorAt(nx,ny);if(mode===2||(mode===1&&!d.locked))ok=true;}
+   if(ok){prev.set(k(nx,ny),k(x,y));q.push([nx,ny]);}}}
+ if(!prev.has(k(tx,ty)))return[];const p=[];let c=k(tx,ty);while(c!==k(sx,sy)&&c!==-1){p.unshift([c%W,(c/W)|0]);c=prev.get(c);}return p;}
 
-const tile=(x,y)=>(x<0||y<0||x>=W||y>=H)?'#':MAP[y][x];
-const isDoor=c=>c==='1'||c==='2'||c==='3';
-const angDiff=(a,b)=>{let d=(a-b)%TAU;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;return d};
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const ROOM096={x0:13,x1:23,y0:11,y1:18};
+// ================= RENDERER =================
+const R=new THREE.WebGLRenderer({canvas:$("c"),antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.1;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x040505);
+const FOG=new THREE.FogExp2(0x070909,0.05);scene.fog=FOG;
+const cam=new THREE.PerspectiveCamera(72,1,0.05,200);cam.layers.enable(2);scene.add(cam);
+const ortho=new THREE.OrthographicCamera(-1,1,1,-1,1,400);ortho.layers.enable(1);
+const MAPH=23;ortho.position.set(W*S/2,150,MAPH*S/2);ortho.up.set(0,0,-1);ortho.lookAt(W*S/2,0,MAPH*S/2);
+function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+ const a=w/h;let hh=(MAPH*S+10)/2,hw=hh*a;if(hw<(W*S+10)/2){hw=(W*S+10)/2;hh=hw/a;}
+ ortho.left=-hw;ortho.right=hw;ortho.top=hh;ortho.bottom=-hh;ortho.updateProjectionMatrix();}
+addEventListener("resize",resize);resize();
 
-let G=null,state='menu',role='d';
-const keys=new Set();let mouse={x:0,y:0};
-const openDoors=new Set();
+// ================= TEXTURES =================
+function tex(w,h,draw,rx,ry){const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");draw(g,w,h);
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||1);t.encoding=THREE.sRGBEncoding;t.anisotropy=R.capabilities.getMaxAnisotropy();return t;}
+function grit(g,w,h,n,a,dark){for(let i=0;i<n;i++){const v=dark?Math.random()*60|0:Math.random()*255|0;g.fillStyle=`rgba(${v},${v},${v},${a*Math.random()})`;g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2.5,1+Math.random()*2.5);}}
+function blot(g,w,h,n,col,r){for(let i=0;i<n;i++){const x=Math.random()*w,y=Math.random()*h,rr=r*(0.4+Math.random());const gr=g.createRadialGradient(x,y,0,x,y,rr);gr.addColorStop(0,col);gr.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=gr;g.fillRect(x-rr,y-rr,rr*2,rr*2);}}
+const floorT=tex(256,256,(g,w,h)=>{g.fillStyle="#8e9192";g.fillRect(0,0,w,h);for(let i=0;i<4;i++)for(let j=0;j<4;j++){const v=136+Math.random()*16|0;g.fillStyle=`rgb(${v},${v+2},${v+3})`;g.fillRect(i*64+2,j*64+2,60,60);}
+ grit(g,w,h,2600,.35);blot(g,w,h,10,"rgba(40,35,25,.25)",50);},W*S/2,H*S/2);
+const wallT=tex(256,256,(g,w,h)=>{g.fillStyle="#d8dad5";g.fillRect(0,0,w,h);g.fillStyle="#c9ccc6";g.fillRect(127,0,2,h*0.68);
+ g.fillStyle="#34424a";g.fillRect(0,h*0.68,w,h*0.32);g.fillStyle="#e6b622";g.fillRect(0,h*0.68,w,5);
+ for(let i=0;i<w;i+=22){g.fillStyle="rgba(0,0,0,.06)";g.fillRect(i+Math.random()*10,h*0.3,2+Math.random()*4,h*0.4);}grit(g,w,h,3000,.25);blot(g,w,h,8,"rgba(60,50,30,.18)",40);});
+const ceilT=tex(128,128,(g,w,h)=>{g.fillStyle="#5d6264";g.fillRect(0,0,w,h);g.strokeStyle="#3d4143";g.lineWidth=3;g.strokeRect(0,0,w,h);grit(g,w,h,600,.3,true);},W*S/4,H*S/4);
+const doorT=tex(128,256,(g,w,h)=>{g.fillStyle="#717a80";g.fillRect(0,0,w,h);for(let y=10;y<h*0.8;y+=18){g.fillStyle="#5c646a";g.fillRect(0,y,w,4);}
+ for(let i=-h;i<w+h;i+=22){g.fillStyle="#e6b622";g.beginPath();g.moveTo(i,h);g.lineTo(i+11,h);g.lineTo(i+51,h*0.8);g.lineTo(i+40,h*0.8);g.fill();g.fillStyle="#111";g.beginPath();g.moveTo(i+11,h);g.lineTo(i+22,h);g.lineTo(i+62,h*0.8);g.lineTo(i+51,h*0.8);g.fill();}grit(g,w,h,800,.3);});
+const stoneT=tex(128,128,(g,w,h)=>{g.fillStyle="#a8977a";g.fillRect(0,0,w,h);grit(g,w,h,2500,.4);blot(g,w,h,8,"rgba(60,50,35,.35)",22);});
+const faceT=tex(256,128,(g,w,h)=>{g.fillStyle="#a8977a";g.fillRect(0,0,w,h);grit(g,w,h,1800,.4);const cx=w*0.25;
+ g.fillStyle="#1f7a3a";g.beginPath();g.ellipse(cx-14,h*0.45,10,7,0,0,7);g.ellipse(cx+14,h*0.45,10,7,0,0,7);g.fill();
+ g.fillStyle="#b3141b";g.beginPath();g.ellipse(cx-14,h*0.45,5,4,0,0,7);g.ellipse(cx+14,h*0.45,5,4,0,0,7);g.fill();
+ g.strokeStyle="#b3141b";g.lineWidth=5;g.beginPath();g.moveTo(cx-16,h*0.66);g.quadraticCurveTo(cx,h*0.74,cx+16,h*0.66);g.stroke();});
+const bloodT=tex(128,128,(g,w,h)=>{blot(g,w,h,1,"rgba(90,6,8,.95)",60);blot(g,w,h,7,"rgba(70,4,6,.8)",18);});
+const tarT=tex(128,128,(g,w,h)=>{blot(g,w,h,1,"rgba(8,6,4,.95)",58);blot(g,w,h,6,"rgba(10,8,5,.85)",20);});
+const musicT=tex(128,96,(g,w,h)=>{g.fillStyle="#d9cfb4";g.fillRect(0,0,w,h);g.strokeStyle="#3a3020";for(let s=0;s<3;s++)for(let l=0;l<5;l++){g.beginPath();g.moveTo(8,14+s*28+l*4);g.lineTo(w-8,14+s*28+l*4);g.stroke();}
+ g.fillStyle="#7a0a0a";for(let i=0;i<22;i++){g.beginPath();g.arc(14+Math.random()*(w-28),12+Math.random()*(h-24),2.5,0,7);g.fill();}});
 
-function newGame(r){
-  role=r;
-  const m=r==='m';
-  G={t:0,msgs:[],blackout:0,surgeT:0,busy914:0,keycard:!m,contain:0,
-    pl:{x:m?40.5:3.5,y:m?3.5:2.5,a:m?Math.PI:Math.PI/2,clear:m?5:0,blink:1,shut:0,hold:false,stam:1,visor:m,bat:1},
-    s173:{x:6.5,y:14.5,tx:6,ty:14,on:false,contained:false,scrape:0,moving:false},
-    s096:{x:18.5,y:13.5,tx:18,ty:13,face:Math.PI*.5,faceT:0,wanderT:0,st:'calm',stT:0,exp:0,contained:false,doorWait:0,lastDoor:-1},
-    s939:{x:37.5,y:15.5,tx:37,ty:15,st:'idle',heard:null,hf:null,hfT:0,searchT:0,wanderT:0},
-    s106:{x:0,y:0,on:false,trail:[],trailT:0},
-    pod:{x:31.5,y:14.5,follow:false,hist:[]},
-    field:null,fieldT:0};
-  msg(m?'MTF Epsilon: re-contain SCP-173 and SCP-096.':'You are D-9341. The cell doors are open. Get out.',5);
-  msg(m?'Hold E near a calm SCP-096 from behind to bag it.':'Concrete is scraping somewhere below...',5);
-  msg('Tip: find SCP-131, the little eye in the bottom-right pen. It watches SCP-173 for you.',6);
-  state='play';
-  document.getElementById('menu').hidden=true;document.getElementById('end').hidden=true;
-}
-function msg(t,d=3.5){G.msgs.push({t,d})}
+// ================= MATERIALS + HELPERS =================
+const M=o=>new THREE.MeshStandardMaterial(o);
+const mWall=M({map:wallT,roughness:.85}),mFloor=M({map:floorT,roughness:.6,metalness:.05}),mCeil=M({map:ceilT,roughness:.9});
+const mDoor=M({map:doorT,roughness:.45,metalness:.6}),mWood=M({color:0x6b4a2c,roughness:.7}),mBrass=M({color:0xb08a3a,roughness:.35,metalness:.85});
+const mSteel=M({color:0x6f777c,roughness:.4,metalness:.7}),mOrange=M({color:0xd06a1c,roughness:.9}),mWhite=M({color:0xe8e8e2,roughness:.8});
+const mStone=M({map:stoneT,roughness:.95}),mFace=M({map:faceT,roughness:.95}),mDark=M({color:0x15191c,roughness:.6}),mSkin=M({color:0xc9a78a,roughness:.8});
+const mPale=M({color:0xe7ddd3,roughness:.7}),mRobe=M({color:0x16130f,roughness:.9}),mGuard=M({color:0x2a3138,roughness:.8});
+const mBlood=new THREE.MeshBasicMaterial({map:bloodT,transparent:true,depthWrite:false}),mTar=new THREE.MeshBasicMaterial({map:tarT,transparent:true,depthWrite:false});
+const box=(w,h,d,m,x,y,z,par)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);(par||scene).add(o);return o;};
+const ball=(r,m,x,y,z,par)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),m);o.position.set(x,y,z);(par||scene).add(o);return o;};
+const decal=(m,s,x,z)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(s,s),m);o.rotation.x=-Math.PI/2;o.position.set(x,0.012,z);scene.add(o);return o;};
+const ringMark=(col,par,r)=>{const o=new THREE.Mesh(new THREE.CircleGeometry(r||1.3,16),new THREE.MeshBasicMaterial({color:col}));o.rotation.x=-Math.PI/2;o.position.y=WH+1;o.layers.set(1);par.add(o);return o;};
 
-/* ---------- map rules ---------- */
-function doorLevel(x,y){return+tile(x,y)}
-function solidFor(x,y){const c=tile(x,y);if(c==='#'||c==='M')return true;if(c==='G')return role!=='d';if(isDoor(c))return!openDoors.has(y*W+x);return false}
-function opaque(x,y){const c=tile(x,y);return c==='#'||(isDoor(c)&&!openDoors.has(y*W+x))}
-function scpPass(x,y){const c=tile(x,y);return c!=='#'&&c!=='M'&&c!=='G'}
-function updDoors(){
-  openDoors.clear();const p=G.pl;
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=tile(x,y);if(!isDoor(c))continue;
-    const cx=x+.5,cy=y+.5;
-    if(p.clear>=+c&&Math.hypot(p.x-cx,p.y-cy)<1.8)openDoors.add(y*W+x);
-    for(const s of[G.s173,G.s096,G.s939])if(!s.contained&&Math.hypot(s.x-cx,s.y-cy)<1.3)openDoors.add(y*W+x);}
-}
-function los(ax,ay,bx,by){const d=Math.hypot(bx-ax,by-ay),n=Math.ceil(d/.1);for(let i=1;i<n;i++){const t=i/n;if(opaque(Math.floor(ax+(bx-ax)*t),Math.floor(ay+(by-ay)*t)))return false}return true}
-const FOV=()=>role==='m'?Math.PI*.62:Math.PI*.56;
-const RANGE=()=>G.blackout>0?3:8.5;
-const AMB=1.5;
-function inView(e,range=RANGE()){const p=G.pl,d=dist(p,e);if(d>range)return false;if(Math.abs(angDiff(Math.atan2(e.y-p.y,e.x-p.x),p.a))>FOV()/2&&d>.9)return false;return los(p.x,p.y,e.x,e.y)}
-function canSee(e){const p=G.pl,d=dist(p,e);if(d<=AMB&&los(p.x,p.y,e.x,e.y))return true;return inView(e)}
-const eyesOpen=()=>G.pl.shut<=0&&!G.pl.hold;
+// ================= WORLD =================
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(W*S,H*S),mFloor);floor.rotation.x=-Math.PI/2;floor.position.set(W*S/2,0,H*S/2);scene.add(floor);
+const ceil=new THREE.Mesh(new THREE.PlaneGeometry(W*S,H*S),mCeil);ceil.rotation.x=Math.PI/2;ceil.position.set(W*S/2,WH,H*S/2);ceil.layers.set(2);scene.add(ceil);
+const wallTiles=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(G[y][x]!==1)continue;let near=false;
+ for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const r=G[y+b];if(r&&r[x+a]!==undefined&&r[x+a]!==1)near=true;}if(near)wallTiles.push([x,y]);}
+const walls=new THREE.InstancedMesh(new THREE.BoxGeometry(S,WH,S),mWall,wallTiles.length);const dm=new THREE.Object3D();
+wallTiles.forEach(([x,y],i)=>{dm.position.set(ctr(x),WH/2,ctr(y));dm.updateMatrix();walls.setMatrixAt(i,dm.matrix);});scene.add(walls);
+doors.forEach(d=>{d.mesh=d.vert?box(0.4,WH,S*0.98,mDoor,ctr(d.x),WH/2,ctr(d.y)):box(S*0.98,WH,0.4,mDoor,ctr(d.x),WH/2,ctr(d.y));
+ d.mark=new THREE.Mesh(new THREE.PlaneGeometry(d.vert?1.2:S*.9,d.vert?S*.9:1.2),new THREE.MeshBasicMaterial({color:0x44dd66}));d.mark.rotation.x=-Math.PI/2;d.mark.position.set(ctr(d.x),WH+0.5,ctr(d.y));d.mark.layers.set(1);scene.add(d.mark);});
+// lights
+const lights=[];
+[[4,2],[3,5.5],[11,5.5],[19,5.5],[11,2],[18.5,2.6],[3.5,10],[11,9.5],[19,10],[11,14],[3.5,15],[11,17],[20,14.5],[28,14.5],[18,19],[24,19],[30,19],[26,10],[31,10]].forEach(([tx,ty],i)=>{
+ const x=tx*S+S/2,z=ty*S+S/2,hcz=ty>=13&&tx>=15||(ty>=8&&tx>=24);const l=new THREE.PointLight(hcz?0xd8e4ff:0xf2f4ff,hcz?.95:1.25,hcz?14:17,2);l.position.set(x,WH-0.35,z);scene.add(l);
+ const f=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.08,0.3),new THREE.MeshBasicMaterial({color:0xf6f8ff}));f.position.set(x,WH-0.05,z);f.layers.set(2);scene.add(f);
+ lights.push({l,f,base:l.intensity,flick:i===3||i===6||i===13});});
+const emerg=[[5,5.5],[16,5.5],[11,13],[24,14.5]].map(([tx,ty])=>{const l=new THREE.PointLight(0xff2a1a,0,14,2);l.position.set(tx*S,WH-0.4,ty*S+S/2);scene.add(l);return l;});
+const pocketLight=new THREE.PointLight(0x7a1a10,0,18,2);scene.add(pocketLight);
+const hemi=new THREE.HemisphereLight(0x9fb0c0,0x202020,0.18);scene.add(hemi);
+// ---- props ----
+for(let i=0;i<3;i++){const x=6+i*9;box(2,0.5,1,mSteel,x,0.45,5.2);box(2,0.15,1,mOrange,x,0.75,5.2);}
+box(3,0.8,1.2,mWood,41,0.4,6);box(0.7,0.5,0.1,mDark,41,1.05,5.7);box(3,0.8,1.2,mWood,49,0.4,6);
+function corpseMesh(x,z,rot,coat){const g=new THREE.Group();box(0.5,0.25,1.4,coat,0,0.15,0,g);ball(0.14,mSkin,0,0.15,0.85,g);box(0.45,0.2,0.9,mDark,0,0.12,-1.1,g);g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);decal(mBlood,2.6,x,z+.3);return g;}
+// SCP-914
+box(16,3.3,3.6,mWood,76,1.65,6.1);box(16,0.35,3.7,mBrass,76,2.6,6.1);
+const dial=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,0.12,24),mBrass);dial.rotation.x=Math.PI/2;dial.position.set(74,1.5,8.0);scene.add(dial);
+box(0.08,0.06,0.4,mDark,0,0.07,0.18,dial);
+const key914=box(0.18,0.18,0.6,mBrass,78,1.3,8.2);
+[[66,9],[86,9]].forEach(([x,z])=>{box(3,2.6,0.2,mWood,x,1.3,z-1.6);box(0.2,2.6,3,mWood,x-1.5,1.3,z);box(0.2,2.6,3,mWood,x+1.5,1.3,z);
+ const pad=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.6),M({color:0x9a5a2a,roughness:.4,metalness:.8}));pad.rotation.x=-Math.PI/2;pad.position.set(x,0.02,z);scene.add(pad);});
+[[38,34],[39.5,36.8],[50,34.5],[52,45]].forEach(([x,z])=>box(1.6,1.6,1.6,mWood,x,0.8,z));
+// SCP-294 breakroom
+box(1.3,2.0,0.9,M({color:0x8f9aa0,metalness:.6,roughness:.35}),9,1.0,56.6);box(0.9,0.5,0.05,M({color:0x223344,emissive:0x0a2233}),9,1.45,57.08);
+box(3,0.75,1.4,mWood,18,0.38,63);box(2,0.9,0.6,mSteel,5.5,0.45,66.7);
+// SCP-012 pedestal
+const sheet=new THREE.Mesh(new THREE.PlaneGeometry(0.7,0.52),new THREE.MeshBasicMaterial({map:musicT}));
+box(0.8,1.0,0.6,mWood,46,0.5,70);sheet.position.set(46,1.25,70.1);sheet.rotation.x=-0.6;scene.add(sheet);
+// HCZ props
+box(1.6,2.4,1.2,mSteel,124,1.2,82);const femurBtn=box(.4,.4,.1,M({color:0xd02020,emissive:0x330000}),124,1.3,81.35);
+box(1.2,2.0,0.8,mDark,116,1.0,82.3);const term79=box(0.8,0.5,0.05,M({color:0x003300,emissive:0x0a5a0a}),116,1.5,81.85);
+box(2.4,1.0,1,mWhite,128,0.5,86);
+const cube106=box(9,6,9,mDark,106,3,40);box(0.3,3.2,3.5,mSteel,131.6,1.6,38);
+const elevLight=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.2,0.2),new THREE.MeshBasicMaterial({color:0xff3333}));elevLight.position.set(131.3,2.6,40.2);scene.add(elevLight);
+const pocketExit=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,0.05,24),new THREE.MeshBasicMaterial({color:0xddffee}));pocketExit.position.set(ctr(20),0.03,ctr(29));scene.add(pocketExit);
 
-/* ---------- path field (BFS from a target tile) ---------- */
-function bfs(tx,ty){const f=new Int16Array(W*H).fill(-1),q=[ty*W+tx];f[q[0]]=0;
-  for(let i=0;i<q.length;i++){const k=q[i],x=k%W,y=(k/W)|0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,nk=ny*W+nx;if(nx<0||ny<0||nx>=W||ny>=H||f[nk]>=0||!scpPass(nx,ny))continue;f[nk]=f[k]+1;q.push(nk)}}return f}
-function stepAlong(e,f,speed,dt){
-  if(Math.hypot(e.x-(e.tx+.5),e.y-(e.ty+.5))<.06){e.x=e.tx+.5;e.y=e.ty+.5;
-    let best=f[e.ty*W+e.tx],bx=e.tx,by=e.ty;
-    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const v=f[(e.ty+dy)*W+e.tx+dx];if(v>=0&&(best<0||v<best)){best=v;bx=e.tx+dx;by=e.ty+dy}}
-    if(bx===e.tx&&by===e.ty)return false;e.tx=bx;e.ty=by}
-  const dx=e.tx+.5-e.x,dy=e.ty+.5-e.y,d=Math.hypot(dx,dy),s=Math.min(d,speed*dt);e.x+=dx/d*s;e.y+=dy/d*s;return true}
+// ================= ITEMS =================
+const ITEMS={card:"Keycard",battery:"Battery",coin:"Coin",scrap:"Scrap metal",bag:"Cloth bag",pill:"SCP-500 pill",ring:"SCP-714 ring",locket:"SCP-427 locket",shiv:"Shiv",acid:"Cup of acid",cup:"Empty cup"};
+const ICOL={battery:0x2a6ad0,coin:0xc8a040,scrap:0x777777,bag:0x8a7a5a,pill:0xd02020,ring:0x2aa86a,locket:0xb07a2a,shiv:0xaaaaaa,acid:0x9adf3a,cup:0xeeeeee};
+const CARDC=[0xffffff,0xe6b622,0xe08a22,0xd03a2a,0x8a2ad0,0x111111];
+const pickups=[];
+function addPickup(kind,x,z,lvl){const g=new THREE.Group();
+ if(kind==="card")box(0.34,0.02,0.22,M({color:CARDC[Math.min(lvl,5)],emissive:0x222222,roughness:.4}),0,0,0,g);
+ else if(kind==="coin"||kind==="ring"){const t=new THREE.Mesh(new THREE.TorusGeometry(kind==="ring"?.09:.08,kind==="ring"?.025:.04,8,16),M({color:ICOL[kind],metalness:.8,roughness:.3,emissive:0x111100}));g.add(t);}
+ else box(0.2,kind==="pill"?0.08:0.3,0.2,M({color:ICOL[kind]||0x999999,emissive:0x111111,roughness:.5}),0,0,0,g);
+ g.position.set(x,0.9,z);scene.add(g);pickups.push({kind,x,z,lvl:lvl||0,g});}
+addPickup("card",48.2,9.2,1);addPickup("battery",50,40);addPickup("card",39,44,1);addPickup("scrap",42,34);addPickup("ring",52,42);
+addPickup("coin",14,4.8);addPickup("coin",44,6.2);addPickup("bag",21,66);addPickup("locket",50,74);addPickup("pill",128,86);addPickup("card",101,84,4);addPickup("coin",126,70);
 
-/* ---------- sound ---------- */
-let ac=null;
-function audio(){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}}
-function noise(dur,freq,vol,q=1){if(!ac)return;try{const n=Math.floor(ac.sampleRate*dur),b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
-  const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=freq;f.Q.value=q;g.gain.value=vol;s.connect(f).connect(g).connect(ac.destination);s.start()}catch(e){}}
-function tone(freq,dur,vol,type='sine',when=0){if(!ac)return;try{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+when;o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur)}catch(e){}}
-function scream(){if(!ac)return;try{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='sawtooth';o.frequency.setValueAtTime(500,t);for(let i=0;i<12;i++)o.frequency.linearRampToValueAtTime(420+Math.random()*500,t+i*.25);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.12,t+.3);g.gain.setValueAtTime(.12,t+2.7);g.gain.exponentialRampToValueAtTime(.001,t+3);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+3)}catch(e){};noise(3,1400,.15,.6)}
+// ================= PLAYER =================
+const P={x:ctr(2),z:ctr(2),yaw:Math.PI,pitch:0,crouch:false,eye:1.65,stam:1,hp:100,flash:false,hasFlash:false,bat:1,blink:1,closed:0,held:false,
+ inv:[],sel:0,ring:false,locket:false,mut:0,noise:0,coffee:0,adren:0,courage:0,antimeme:0,lastHurt:0,saved:null};
+const card=()=>P.inv.reduce((m,i)=>i.kind==="card"?Math.max(m,i.lvl):m,0);
+const has=k=>P.inv.findIndex(i=>i.kind===k);
+const eyesShut=()=>P.closed>0||P.held;
+const BLINK=5.5;
+const spot=new THREE.SpotLight(0xfff4e0,0,24,0.42,0.55,1.5);spot.position.set(0.15,-0.15,0);cam.add(spot);spot.target.position.set(0,-0.1,-1);cam.add(spot.target);
 
-/* ---------- update ---------- */
-function update(dt){
-  G.t+=dt;const p=G.pl,s1=G.s173,s9=G.s096;
-  updDoors();
-  // look
-  p.a=Math.atan2(mouse.y-ch/2,mouse.x-cw/2);
-  // move
-  let mx=(keys.has('d')?1:0)-(keys.has('a')?1:0),my=(keys.has('s')?1:0)-(keys.has('w')?1:0);
-  const sprint=keys.has('shift')&&p.stam>0&&(mx||my);
-  p.stam=Math.max(0,Math.min(1,p.stam+(sprint?-dt/3:dt/5)));
-  const sneak=keys.has('c')&&!sprint;
-  p.noise=(mx||my)?(sprint?8:sneak?0:3.5):0;
-  if(mx||my){const l=Math.hypot(mx,my),sp=(sprint?5:sneak?1.8:3.3)*dt;moveP(mx/l*sp,0);moveP(0,my/l*sp)}
-  // blink
-  if(p.shut>0)p.shut-=dt;
-  else if(!p.hold){p.blink-=dt/(role==='m'?9:7);if(p.blink<=0){p.blink=1;p.shut=.35}}
-  if(p.hold)p.blink=1;
-  // visor
-  if(role==='m'&&p.visor){p.bat=Math.max(0,p.bat-dt/150)}
-  if(G.blackout>0){G.blackout-=dt;if(G.blackout<=0)msg('Power restored.')}
-  // pickup keycard
-  if(G.keycard&&Math.hypot(p.x-18.5,p.y-16.5)<.7){G.keycard=false;p.clear=1;tone(880,.15,.15);tone(1320,.2,.12,'sine',.12);msg('Picked up a Level 1 keycard. SCP-914 could refine it.')}
-  // SCP-914
-  if(G.busy914>0){G.busy914-=dt;if(G.busy914<=0){p.clear++;tone(660,.3,.15,'square');msg('Clunk. Your keycard is now Level '+p.clear+'.');
-    if(Math.random()<(p.clear>=3?.45:.25)){G.blackout=8;msg('SCP-914 overloaded! Power surge. The lights are out.',4);for(let i=0;i<3;i++)tone(220,.3,.12,'square',i*.45)}}}
-  // exit
-  if(role==='d'&&tile(Math.floor(p.x),Math.floor(p.y))==='G')return finish(true,'You escaped Site-19 in '+Math.round(G.t)+' seconds.');
-  // field
-  G.fieldT-=dt;if(G.fieldT<=0||!G.field){G.field=bfs(Math.floor(p.x),Math.floor(p.y));G.fieldT=.2}
-  updPod(dt);upd173(dt);upd096(dt);upd939(dt);upd106(dt);if(state!=='play')return;
-  // containment (hold E)
-  let target=null;
-  if(keys.has('e')&&role==='m'){
-    if(!s1.contained&&dist(p,s1)<1.7&&inView(s1)&&eyesOpen())target='173';
-    else if(!s9.contained&&s9.st==='calm'&&dist(p,s9)<1.4)target='096';
-  }
-  if(target){G.contain+=dt;const need=target==='173'?2.5:2;G.containWhat=target;
-    if(G.contain>=need){G.contain=0;if(target==='173'){s1.contained=true;msg('SCP-173 tethered and re-contained.')}else{s9.contained=true;msg('Bag on. SCP-096 re-contained.')}tone(523,.2,.15);tone(784,.3,.15,'sine',.15);
-      if(s1.contained&&s9.contained)return finish(true,'Both anomalies are back in containment. Site-19 is secure. Time: '+Math.round(G.t)+' seconds.')}}
-  else G.contain=0;
-  // messages
-  if(G.msgs.length){G.msgs[0].d-=dt;if(G.msgs[0].d<=0)G.msgs.shift()}
-}
-function freeAt(nx,ny){const r=.28;for(let y=Math.floor(ny-r);y<=Math.floor(ny+r);y++)for(let x=Math.floor(nx-r);x<=Math.floor(nx+r);x++)if(solidFor(x,y))return false;return true}
-function moveP(dx,dy){const p=G.pl;
-  if(freeAt(p.x+dx,p.y+dy)){p.x+=dx;p.y+=dy;return}
-  /* slide into doorways: nudge toward the centre of the tile ahead */
-  const n=Math.abs(dx+dy)*.6;
-  if(dx===0){const c=Math.floor(p.x)+.5,m=Math.sign(c-p.x)*Math.min(n,Math.abs(c-p.x));if(m&&freeAt(p.x+m,p.y))p.x+=m}
-  else{const c=Math.floor(p.y)+.5,m=Math.sign(c-p.y)*Math.min(n,Math.abs(c-p.y));if(m&&freeAt(p.x,p.y+m))p.y+=m}}
+// ================= AUDIO =================
+let AC=null,sirenG=null;
+function audio(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
+function tone(f,d,type,v){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type||"sine";o.frequency.value=f;g.gain.value=v||.08;g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d);}
+function noiseBurst(freq,dur,vol){if(!AC)return;const n=AC.sampleRate*dur|0,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+ const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=b;f.type="bandpass";f.frequency.value=freq;f.Q.value=1.4;g.gain.value=vol;s.connect(f).connect(g).connect(AC.destination);s.start();}
+function siren(on){if(!AC)return;if(on&&!sirenG){const o=AC.createOscillator(),l=AC.createOscillator(),lg=AC.createGain();sirenG=AC.createGain();o.type="sawtooth";o.frequency.value=520;l.frequency.value=.45;lg.gain.value=160;l.connect(lg).connect(o.frequency);
+ const f=AC.createBiquadFilter();f.type="lowpass";f.frequency.value=1200;sirenG.gain.value=.02;o.connect(f).connect(sirenG).connect(AC.destination);o.start();l.start();}if(!on&&sirenG)sirenG.gain.value=0;}
 
-function upd173(dt){const s=G.s173,p=G.pl;if(s.contained){s.moving=false;return}
-  if(!s.on){if(G.t>(role==='m'?2:7))s.on=true;else return}
-  const pd=G.pod,podSees=pd.follow&&dist(pd,s)<8&&los(pd.x,pd.y,s.x,s.y);s.podSees=podSees;
-  const seen=(eyesOpen()&&inView(s))||podSees;
-  s.moving=false;
-  if(!seen){const far=G.field[s.ty*W+s.tx]>16;const sp=far?2.5:6.5;
-    if(Math.floor(s.x)===Math.floor(p.x)&&Math.floor(s.y)===Math.floor(p.y)){const dx=p.x-s.x,dy=p.y-s.y,d=Math.hypot(dx,dy)||1;s.x+=dx/d*Math.min(d,sp*dt);s.y+=dy/d*Math.min(d,sp*dt);s.moving=true}
-    else s.moving=stepAlong(s,G.field,sp,dt);}
-  if(s.moving&&dist(s,p)<9){s.scrape-=dt;if(s.scrape<=0){noise(.18,350,.18,2);s.scrape=.22}}
-  if(dist(s,p)<.55)finish(false,'SCP-173 got you while you weren\'t looking. Keep it in sight, and only blink when you have to.');
-}
-function updPod(dt){const d=G.pod,p=G.pl;
-  if(!d.follow){if(dist(d,p)<.8){d.follow=true;tone(988,.12,.12);tone(1318,.15,.1,'sine',.1);msg('SCP-131 likes you! It follows you and keeps its eye on SCP-173, so you can blink.',5)}return}
-  d.hist.push([p.x,p.y]);if(d.hist.length>24){const q=d.hist.shift();d.x+=(q[0]-d.x)*.5;d.y+=(q[1]-d.y)*.5}}
-function upd939(dt){const s=G.s939,p=G.pl;
-  if(p.noise>0&&dist(s,p)<p.noise&&!(s.heard&&Math.abs(s.heard.x-p.x)<.5&&Math.abs(s.heard.y-p.y)<.5)){
-    if(s.st!=='hunt'){noise(.5,260,.2,3);msg('Something with many voices heard you...',2.5)}
-    s.st='hunt';s.heard={x:Math.floor(p.x)+.5,y:Math.floor(p.y)+.5};s.searchT=4}
-  if(s.st==='hunt'){s.hfT-=dt;if(s.hfT<=0||!s.hf){s.hf=bfs(Math.floor(s.heard.x),Math.floor(s.heard.y));s.hfT=.3}
-    if(Math.floor(s.x)===Math.floor(p.x)&&Math.floor(s.y)===Math.floor(p.y)){const dx=p.x-s.x,dy=p.y-s.y,d=Math.hypot(dx,dy)||1;s.x+=dx/d*Math.min(d,3.9*dt);s.y+=dy/d*Math.min(d,3.9*dt)}
-    else if(!stepAlong(s,s.hf,3.9,dt)){s.searchT-=dt;if(s.searchT<=0){s.st='return';s.hf=bfs(37,15)}}}
-  else if(s.st==='return'){if(!stepAlong(s,s.hf,1.2,dt))s.st='idle'}
-  else{s.wanderT-=dt;if(s.wanderT<=0){s.wanderT=4+Math.random()*4;s.hf=bfs(29+Math.floor(Math.random()*13),[11,14,15,18][Math.floor(Math.random()*4)])}if(s.hf)stepAlong(s,s.hf,.8,dt)}
-  if(dist(s,p)<.55)finish(false,'SCP-939 found you. It is blind, so sneak with C near it and never sprint.');}
-function upd106(dt){const s=G.s106,p=G.pl;
-  if(!s.on){if(G.t>(role==='m'?35:60)){s.on=true;let best=null;for(let i=0;i<200;i++){const x=1+Math.floor(Math.random()*(W-2)),y=1+Math.floor(Math.random()*(H-2));if(tile(x,y)==='.'&&Math.hypot(x-p.x,y-p.y)>14){best=[x,y];break}}
-    if(!best)best=[2,17];s.x=best[0]+.5;s.y=best[1]+.5;msg('A low, old laugh echoes through the walls. SCP-106 is loose. Keep moving!',5);tone(70,2.5,.25,'sawtooth')}return}
-  const dx=p.x-s.x,dy=p.y-s.y,d=Math.hypot(dx,dy)||1,sp=1.05*dt;s.x+=dx/d*sp;s.y+=dy/d*sp;
-  s.trailT-=dt;if(s.trailT<=0){s.trailT=.6;s.trail.push([s.x,s.y]);if(s.trail.length>50)s.trail.shift()}
-  if(d<.55)finish(false,'SCP-106 dragged you into its pocket dimension. It is slow, but it never stops and walks through walls.');}
-function faceVisible(){const s=G.s096,p=G.pl;if(s.contained||!eyesOpen())return false;
-  if(Math.abs(angDiff(Math.atan2(p.y-s.y,p.x-s.x),s.face))>1.15)return false;
-  return inView(s,G.blackout>0?3:11)}
-function upd096(dt){const s=G.s096,p=G.pl;if(s.contained)return;
-  if(s.st==='calm'){
-    if(faceVisible()){let rate=1;if(role==='m'&&p.visor&&p.bat>0)rate=p.bat>=.5?0:.5;s.exp+=dt*rate}else s.exp=Math.max(0,s.exp-dt*.5);
-    if(s.exp>.45){s.st='distressed';s.stT=3;s.exp=0;scream();msg('You saw its face. RUN.',3);return}
-    // wander inside its room
-    s.wanderT-=dt;
-    if(s.wanderT<=0){s.wanderT=3+Math.random()*4;s.goal={x:ROOM096.x0+Math.floor(Math.random()*(ROOM096.x1-ROOM096.x0+1)),y:ROOM096.y0+Math.floor(Math.random()*(ROOM096.y1-ROOM096.y0+1))};s.gf=bfs(s.goal.x,s.goal.y);s.faceGoal=Math.random()*TAU}
-    const ox=s.x,oy=s.y;
-    if(s.gf&&stepAlong(s,s.gf,.7,dt)){const a=Math.atan2(s.y-oy,s.x-ox);s.face+=angDiff(a,s.face)*Math.min(1,dt*3)}
-    else if(s.faceGoal!==undefined)s.face+=angDiff(s.faceGoal,s.face)*Math.min(1,dt*1.2);
-  }else if(s.st==='distressed'){s.stT-=dt;s.face=Math.atan2(p.y-s.y,p.x-s.x);if(s.stT<=0){s.st='enraged';s.stT=12}}
-  else if(s.st==='enraged'){s.stT-=dt;
-    const k=s.ty*W+s.tx;if(isDoor(tile(s.tx,s.ty))&&s.lastDoor!==k){s.lastDoor=k;s.doorWait=.8;noise(.4,180,.3,1)}
-    if(s.doorWait>0)s.doorWait-=dt;
-    else{const ox=s.x,oy=s.y;if(Math.floor(s.x)===Math.floor(p.x)&&Math.floor(s.y)===Math.floor(p.y)){const dx=p.x-s.x,dy=p.y-s.y,d=Math.hypot(dx,dy)||1;s.x+=dx/d*Math.min(d,4.3*dt);s.y+=dy/d*Math.min(d,4.3*dt)}else stepAlong(s,G.field,4.3,dt);s.face=Math.atan2(s.y-oy,s.x-ox)||s.face}
-    if(dist(s,p)<.55)return finish(false,'SCP-096 caught you. Never look at its face. Keep its back to you.');
-    if(s.stT<=0){s.st='returning';msg('SCP-096 has calmed down and is heading back.')}
-  }else if(s.st==='returning'){if(!s.rf)s.rf=bfs(18,14);if(!stepAlong(s,s.rf,1.5,dt)){s.st='calm';s.rf=null;s.wanderT=0;s.lastDoor=-1}}
-}
+// ================= STATE =================
+const st={t:0,phase:"intro",power:true,funds:1000,director:false,db:false,pad:false,over:false,surge:0,mtf:"idle",eta:0,units:[],hczAt:-1,
+ k914:{set:2,intake:null,run:0},log:[]};
+const SETS=["ROUGH","COARSE","1:1","FINE","VERY FINE"];
+let msgT=0;function msg(t,d){$("msg").textContent=t;$("msg").style.opacity=1;msgT=d||3.5;}
+function hurt(n,cause){P.hp=Math.max(0,P.hp-n);P.lastHurt=0.4;if(P.hp<=0)end(false,cause);}
+function dlog(t){st.log.unshift(t);st.log=st.log.slice(0,3);$("log").textContent=st.log.join(" · ");}
 
-function finish(win,text){if(state!=='play')return;state='end';document.getElementById('endT').textContent=win?(role==='m'?'Site secured':'You escaped!'):'You were caught';
-  document.getElementById('endM').textContent=text;document.getElementById('end').hidden=false;document.getElementById('again').focus()}
+// ================= ENTITIES =================
+const hostiles=[];
+function agentMove(a,tx,tz,speed,dt,mode,r){a.rep=(a.rep||0)-dt;const[ax,ay]=tl(a.x,a.z),[bx,by]=tl(tx,tz);
+ if(a.rep<=0){a.path=bfs(ax,ay,bx,by,mode);a.rep=.3;}
+ let nx=tx,nz=tz;if(a.path&&a.path.length&&!(ax===bx&&ay===by)){nx=ctr(a.path[0][0]);nz=ctr(a.path[0][1]);
+  const d=doorAt(a.path[0][0],a.path[0][1]);if(d&&!d.open&&(mode===2||(mode===1&&!d.locked&&!d.jam)))d.open=true;}
+ const dx=nx-a.x,dz=nz-a.z,dl=Math.hypot(dx,dz);if(dl<.25&&a.path&&a.path.length){a.path.shift();return;}
+ if(dl>0){const s=Math.min(dl,speed*dt),mx=a.x+dx/dl*s,mz=a.z+dz/dl*s,rr=r||.3,p=mode>0;
+  if(!blocked(mx,mz,rr,p)){a.x=mx;a.z=mz;}else if(!blocked(mx,a.z,rr,p))a.x=mx;else if(!blocked(a.x,mz,rr,p))a.z=mz;}}
+const dP=a=>Math.hypot(P.x-a.x,P.z-a.z);
+const face=(a)=>{a.g.rotation.y=Math.atan2(P.x-a.x,P.z-a.z);};
+function lit(dist){return st.power||(P.flash&&P.bat>0&&dist<20)||dist<2.5;}
+const v3=new THREE.Vector3();
+function inView(x,y,z){v3.set(x,y,z).project(cam);return v3.z<1&&Math.abs(v3.x)<1.02&&Math.abs(v3.y)<1.02;}
+function playerSees(x,z,heights){const d=Math.hypot(x-P.x,z-P.z);if(eyesShut()||!lit(d)||!los(P.x,P.z,x,z))return false;for(const h of heights)if(inView(x,h,z))return true;return false;}
 
-/* ---------- draw ---------- */
-const FLOOR=(x,y)=>y<6?'#2b302f':y<10?'#262b2a':(x<12?'#2c2a26':x<24?'#29262a':'#262a2b');
-function draw(){
-  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,cw,ch);
-  const p=G.pl,ox=cw/2-p.x*T,oy=ch/2-p.y*T;
-  const x0=Math.max(0,Math.floor(-ox/T)),x1=Math.min(W-1,Math.ceil((cw-ox)/T)),y0=Math.max(0,Math.floor(-oy/T)),y1=Math.min(H-1,Math.ceil((ch-oy)/T));
-  ctx.save();ctx.translate(ox,oy);
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const c=tile(x,y),X=x*T,Y=y*T;
-    if(c==='#'){ctx.fillStyle='#55605b';ctx.fillRect(X,Y,T,T);ctx.fillStyle='#6b7772';ctx.fillRect(X,Y,T,T*.18);continue}
-    ctx.fillStyle=FLOOR(x,y);ctx.fillRect(X,Y,T,T);ctx.strokeStyle='rgba(255,255,255,.04)';ctx.strokeRect(X+.5,Y+.5,T-1,T-1);
-    if(isDoor(c)){const open=openDoors.has(y*W+x),col=['','#3a7bd5','#d58a3a','#c0392b'][+c];
-      ctx.fillStyle=col;if(open){ctx.fillRect(X,Y,T*.14,T);ctx.fillRect(X+T*.86,Y,T*.14,T)}else{ctx.fillRect(X,Y+T*.1,T,T*.8);ctx.fillStyle='#111';ctx.font=`bold ${T*.32}px monospace`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('L'+c,X+T/2,Y+T/2)}}
-    if(c==='M'){ctx.fillStyle='#7a6a45';ctx.fillRect(X+1,Y+1,T-2,T-2);ctx.fillStyle='#b89a55';ctx.fillRect(X+T*.2,Y+T*.2,T*.6,T*.6)}
-    if(c==='G'){ctx.fillStyle=role==='d'?'#2f8f4e':'#444';ctx.fillRect(X,Y,T,T);ctx.fillStyle='#e0b020';for(let i=0;i<4;i++)ctx.fillRect(X+i*T/4,Y,T/8,T)}
-  }
-  // labels
-  ctx.fillStyle='rgba(224,176,32,.55)';ctx.font=`${T*.32}px monospace`;ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText('SCP-914',23*T,4.4*T);ctx.fillText('EXIT',36*T,1.6*T);ctx.fillText('CELLS',3.5*T,4.8*T);ctx.fillText('SCP-173',6.5*T,11.6*T);ctx.fillText('SCP-096',18.5*T,11.6*T);ctx.fillText('SCP-939 PEN',33.5*T,11.6*T);
-  // keycard
-  if(G.keycard){const X=18.5*T,Y=16.5*T,b=Math.sin(G.t*4)*2;ctx.fillStyle='#3a7bd5';ctx.fillRect(X-T*.22,Y-T*.14+b,T*.44,T*.28);ctx.fillStyle='#fff';ctx.fillRect(X-T*.16,Y-T*.06+b,T*.12,T*.12)}
-  // SCPs
-  const s1=G.s173,s9=G.s096;
-  if(canSee(s1)){const X=s1.x*T,Y=s1.y*T,r=T*.34;ctx.fillStyle='#9a958a';ctx.beginPath();ctx.arc(X,Y,r,0,TAU);ctx.fill();
-    ctx.fillStyle='#b5482a';ctx.beginPath();ctx.arc(X-r*.3,Y-r*.2,r*.28,0,TAU);ctx.fill();ctx.fillStyle='#4f7d3b';ctx.beginPath();ctx.arc(X+r*.35,Y+r*.15,r*.22,0,TAU);ctx.fill();
-    if(s1.contained){ctx.strokeStyle='#3ad56b';ctx.lineWidth=3;ctx.beginPath();ctx.arc(X,Y,r+5,0,TAU);ctx.stroke()}}
-  if(canSee(s9)){const X=s9.x*T,Y=s9.y*T,r=T*.3,f=s9.face;ctx.strokeStyle='#e8e4dc';ctx.lineWidth=T*.07;ctx.lineCap='round';
-    for(const k of[-1,1]){ctx.beginPath();ctx.moveTo(X,Y);ctx.lineTo(X+Math.cos(f+k*1.1)*r*2.1,Y+Math.sin(f+k*1.1)*r*2.1);ctx.stroke()}
-    ctx.fillStyle='#ece8e0';ctx.beginPath();ctx.arc(X,Y,r,0,TAU);ctx.fill();
-    const fx=X+Math.cos(f)*r*.55,fy=Y+Math.sin(f)*r*.55;
-    if(s9.contained){ctx.fillStyle='#6b5a3c';ctx.beginPath();ctx.arc(X,Y,r*.95,0,TAU);ctx.fill()}
-    else if(role==='m'&&p.visor&&p.bat>=.5&&eyesOpen()){ctx.fillStyle='#000';for(let i=0;i<9;i++)ctx.fillRect(fx-r*.6+(i%3)*r*.4,fy-r*.6+((i/3)|0)*r*.4,r*.38,r*.38)}
-    else{ctx.fillStyle='#111';ctx.beginPath();ctx.arc(fx+Math.cos(f+1.57)*r*.25,fy+Math.sin(f+1.57)*r*.25,r*.12,0,TAU);ctx.arc(fx-Math.cos(f+1.57)*r*.25,fy-Math.sin(f+1.57)*r*.25,r*.12,0,TAU);ctx.fill();ctx.fillRect(fx-r*.12,fy-r*.12,r*.24,r*.24)}}
-  // SCP-106 trail, 131, 939, 106
-  ctx.fillStyle='rgba(20,30,10,.55)';for(const t of G.s106.trail)if(canSee({x:t[0],y:t[1]})){ctx.beginPath();ctx.arc(t[0]*T,t[1]*T,T*.22,0,TAU);ctx.fill()}
-  const pd=G.pod;if(canSee(pd)){const X=pd.x*T,Y=pd.y*T,r=T*.2;ctx.fillStyle='#e07a20';ctx.beginPath();ctx.arc(X,Y,r,0,TAU);ctx.fill();const ea=Math.atan2(G.s173.y-pd.y,G.s173.x-pd.x);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(X+Math.cos(ea)*r*.3,Y+Math.sin(ea)*r*.3,r*.55,0,TAU);ctx.fill();ctx.fillStyle='#111';ctx.beginPath();ctx.arc(X+Math.cos(ea)*r*.5,Y+Math.sin(ea)*r*.5,r*.25,0,TAU);ctx.fill()}
-  const s3=G.s939;if(canSee(s3)){const X=s3.x*T,Y=s3.y*T,r=T*.36;ctx.fillStyle='#8e1a17';ctx.beginPath();ctx.ellipse(X,Y,r*1.2,r*.8,Math.atan2(G.pl.y-s3.y,G.pl.x-s3.x),0,TAU);ctx.fill();ctx.fillStyle='#e8d0c0';for(let i=-2;i<=2;i++){ctx.fillRect(X-r*.1+i*r*.25,Y-r*.15,r*.12,r*.3)}}
-  const s6=G.s106;if(s6.on&&canSee(s6)){const X=s6.x*T,Y=s6.y*T,r=T*.33;ctx.fillStyle='#1d2414';ctx.beginPath();ctx.arc(X,Y,r*1.4,0,TAU);ctx.fill();ctx.fillStyle='#3d3a2a';ctx.beginPath();ctx.arc(X,Y,r,0,TAU);ctx.fill();ctx.fillStyle='#d8d0a0';ctx.fillRect(X-r*.4,Y-r*.2,r*.2,r*.2);ctx.fillRect(X+r*.2,Y-r*.2,r*.2,r*.2)}
-  // player
-  ctx.fillStyle=role==='m'?'#2d4a6b':'#e07a20';ctx.beginPath();ctx.arc(p.x*T,p.y*T,T*.28,0,TAU);ctx.fill();
-  ctx.fillStyle='#f1d3b0';ctx.beginPath();ctx.arc(p.x*T+Math.cos(p.a)*T*.14,p.y*T+Math.sin(p.a)*T*.14,T*.12,0,TAU);ctx.fill();
-  ctx.restore();
+// ---- SCP-173 ----
+const scp={x:ctr(3),z:ctr(10),active:false,contained:false,path:[],rep:0,moving:false,recon:0,g:new THREE.Group(),name:"SCP-173"};
+{const prof=[[0,0],[.33,0],[.37,.45],[.29,.95],[.38,1.35],[.27,1.68],[.12,1.78],[0,1.8]].map(([r,h])=>new THREE.Vector2(r,h));
+ scp.g.add(new THREE.Mesh(new THREE.LatheGeometry(prof,18),mStone));const head=new THREE.Mesh(new THREE.SphereGeometry(0.23,20,14),mFace);head.position.y=2.0;scp.g.add(head);
+ box(.12,.75,.14,mStone,-.36,1.15,0,scp.g).rotation.z=.12;box(.12,.75,.14,mStone,.36,1.15,0,scp.g).rotation.z=-.12;ringMark(0xff2222,scp.g,1.8);
+ scp.g.position.set(scp.x,0,scp.z);scene.add(scp.g);}
+// ---- SCP-131 eye pods ----
+const pods=[[ctr(5),ctr(2),0xe08a22],[ctr(6),ctr(2.6),0x2a7ad0]].map(([x,z,c])=>{const g=new THREE.Group();ball(.32,M({color:c,roughness:.5}),0,.5,0,g);
+ const cn=new THREE.Mesh(new THREE.ConeGeometry(.3,.6,14),M({color:c,roughness:.5}));cn.position.y=1.0;g.add(cn);ball(.14,mWhite,0,.55,.24,g);ball(.07,mDark,0,.55,.35,g);
+ g.position.set(x,0,z);scene.add(g);ringMark(0x66ccff,g,.8);return{x,z,g,follow:false,path:[],rep:0};});
+// ---- SCP-999 ----
+const s999={x:ctr(12),z:ctr(5.5),g:new THREE.Group(),path:[],rep:0,goal:null,cd:0};
+{const b=ball(.55,M({color:0xff8a1a,roughness:.25,transparent:true,opacity:.88,emissive:0x331100}),0,.42,0,s999.g);b.scale.set(1,.75,1);
+ ball(.06,mDark,-.15,.6,.48,s999.g);ball(.06,mDark,.15,.6,.48,s999.g);ringMark(0xff9a33,s999.g,.9);scene.add(s999.g);}
+// ---- SCP-372 shadow ----
+const s372=new THREE.Mesh(new THREE.BoxGeometry(.25,1.4,.25),new THREE.MeshBasicMaterial({color:0x050505}));s372.visible=false;scene.add(s372);let t372=25,v372=0;
+// ---- SCP-096 ----
+const s096={x:ctr(18),z:ctr(20),state:"docile",t:0,face:0,bag:false,g:new THREE.Group(),path:[],rep:0,stun:0,name:"SCP-096",sob:0};
+{const prof=[[0,0],[.16,0],[.15,1.1],[.24,1.6],[.26,2.0],[.12,2.2],[0,2.25]].map(([r,h])=>new THREE.Vector2(r,h));s096.g.add(new THREE.Mesh(new THREE.LatheGeometry(prof,14),mPale));
+ s096.head=ball(.19,mPale,0,2.42,.05,s096.g);s096.bagM=ball(.23,M({color:0x8a7a5a,roughness:1}),0,2.42,.05,s096.g);s096.bagM.visible=false;
+ box(.07,1.35,.07,mPale,-.33,1.4,.05,s096.g).rotation.z=.08;box(.07,1.35,.07,mPale,.33,1.4,.05,s096.g).rotation.z=-.08;ringMark(0xffffff,s096.g,1.3);
+ s096.g.position.set(s096.x,0,s096.z);s096.g.rotation.y=Math.PI;scene.add(s096.g);hostiles.push(s096);}
+// ---- SCP-049 + corpses ----
+const s049={x:ctr(24),z:ctr(19),active:false,g:new THREE.Group(),path:[],rep:0,stun:0,name:"SCP-049"};
+{const robe=new THREE.Mesh(new THREE.ConeGeometry(.5,1.7,16),mRobe);robe.position.y=.85;s049.g.add(robe);ball(.2,M({color:0xe8e2d0,roughness:.5}),0,1.82,0,s049.g);
+ const beak=new THREE.Mesh(new THREE.ConeGeometry(.07,.35,8),M({color:0xe8e2d0}));beak.rotation.x=Math.PI/2;beak.position.set(0,1.78,.3);s049.g.add(beak);
+ ball(.05,mDark,-.08,1.88,.17,s049.g);ball(.05,mDark,.08,1.88,.17,s049.g);ringMark(0x9a6aff,s049.g,1.2);s049.g.position.set(s049.x,0,s049.z);scene.add(s049.g);hostiles.push(s049);}
+const corpses=[{x:47,z:10,g:corpseMesh(47,10,.6,mWhite),risen:false,t:0},{x:100,z:82,g:corpseMesh(100,82,-1.1,mGuard),risen:false,t:0}];
+const zombies=[];
+function raise(c){c.risen=true;scene.remove(c.g);const g=new THREE.Group();box(.5,1.2,.32,c.g.children[0].material,0,1.0,0,g);ball(.17,M({color:0x8a9a7a}),0,1.8,0,g);
+ box(.1,.1,.6,mSkin,-.2,1.4,.3,g);box(.1,.1,.6,mSkin,.2,1.4,.3,g);ringMark(0x9a6aff,g,.9);const z={x:c.x,z:c.z,g,path:[],rep:0,stun:0,hitCd:0,name:"SCP-049-2"};g.position.set(z.x,0,z.z);scene.add(g);zombies.push(z);hostiles.push(z);
+ msg("A body is getting up. SCP-049-2 instance.",3);}
+// ---- SCP-106 ----
+const s106={x:0,z:0,state:"dormant",g:new THREE.Group(),rise:0,trail:[],tt:0,respawn:0,name:"SCP-106"};
+{const b=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,1.6,12),M({color:0x14110d,roughness:.4,metalness:.3}));b.position.y=.8;s106.g.add(b);ball(.2,M({color:0x1b1712,roughness:.3}),0,1.85,0,s106.g);
+ ball(.04,M({color:0xffffff,emissive:0x888888}),-.07,1.9,.17,s106.g);ball(.04,M({color:0xffffff,emissive:0x888888}),.07,1.9,.17,s106.g);ringMark(0x553311,s106.g,1.3);s106.g.visible=false;scene.add(s106.g);}
+// ---- SCP-939 ----
+const s939={x:ctr(30),z:ctr(14.5),active:false,g:new THREE.Group(),path:[],rep:0,goal:null,hunt:0,stun:0,voice:12,name:"SCP-939"};
+{box(1.6,.6,.6,M({color:0x7a1e1a,roughness:.7}),0,.75,0,s939.g);const hd=box(.5,.45,.55,M({color:0x8a2a22,roughness:.6}),0,.85,.95,s939.g);
+ box(.36,.08,.1,M({color:0xff4a3a,emissive:0x661010}),0,.72,1.23,s939.g);for(const[a,b]of[[-.6,-.22],[.6,-.22],[-.6,.22],[.6,.22]])box(.12,.55,.12,mDark,a,.27,b,s939.g);
+ ringMark(0xff5533,s939.g,1.3);s939.g.position.set(s939.x,0,s939.z);s939.g.visible=false;scene.add(s939.g);hostiles.push(s939);}
+// ---- SCP-079 ----
+const s079={state:"dormant",t:0};
+// player marker
+const pMark=new THREE.Group();{const cn=new THREE.Mesh(new THREE.ConeGeometry(1.1,2.6,3),new THREE.MeshBasicMaterial({color:0xe08a22}));cn.rotation.x=-Math.PI/2;cn.layers.set(1);pMark.add(cn);}scene.add(pMark);
 
-  // darkness with vision cone
-  dctx.setTransform(dpr,0,0,dpr,0,0);dctx.globalCompositeOperation='source-over';dctx.clearRect(0,0,cw,ch);
-  dctx.fillStyle=G.blackout>0?'rgba(0,0,0,.985)':'rgba(0,0,0,.9)';dctx.fillRect(0,0,cw,ch);
-  dctx.globalCompositeOperation='destination-out';
-  const R=RANGE(),N=240,fov=FOV();dctx.beginPath();
-  for(let i=0;i<=N;i++){const a=i/N*TAU,inC=Math.abs(angDiff(a,p.a))<=fov/2,r=inC?R:AMB,dx=Math.cos(a),dy=Math.sin(a);let t=0;
-    while(t<r){if(opaque(Math.floor(p.x+dx*t),Math.floor(p.y+dy*t))){t+=.3;break}t+=.08}
-    t=Math.min(t,r);const X=cw/2+dx*t*T,Y=ch/2+dy*t*T;i?dctx.lineTo(X,Y):dctx.moveTo(X,Y)}
-  const gr=dctx.createRadialGradient(cw/2,ch/2,0,cw/2,ch/2,R*T);gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(.65,'rgba(0,0,0,.95)');gr.addColorStop(1,'rgba(0,0,0,.35)');
-  dctx.fillStyle=gr;dctx.fill();
-  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(dk,0,0);ctx.setTransform(dpr,0,0,dpr,0,0);
-  if(G.blackout>0&&Math.sin(G.t*6)>0){ctx.fillStyle='rgba(180,20,20,.12)';ctx.fillRect(0,0,cw,ch)}
-  if(G.s096.st==='distressed'||G.s096.st==='enraged'){ctx.fillStyle=`rgba(200,0,0,${.1+.08*Math.sin(G.t*20)})`;ctx.fillRect(0,0,cw,ch)}
-  if(!eyesOpen()){ctx.fillStyle='rgba(0,0,0,.97)';ctx.fillRect(0,0,cw,ch);if(p.hold){ctx.fillStyle='#8fa39a';ctx.font='16px monospace';ctx.textAlign='center';ctx.fillText('Eyes shut',cw/2,ch/2)}}
-  hud();
-}
-function bar(x,y,w,label,v,col){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(x-4,y-16,w+8,30);ctx.fillStyle='#8fa39a';ctx.font='13px monospace';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillText(label,x,y-3);
-  ctx.fillStyle='#232b28';ctx.fillRect(x,y+2,w,7);ctx.fillStyle=col;ctx.fillRect(x,y+2,w*Math.max(0,v),7)}
-function hud(){const p=G.pl,s1=G.s173,s9=G.s096;
-  const w=Math.min(180,cw*.4);let y=ch-18;
-  bar(14,y,w,'Blink',p.blink,p.blink<.25?'#e0452f':'#e0b020');y-=36;
-  bar(14,y,w,'Stamina',p.stam,'#7bd389');y-=36;
-  if(role==='m'){bar(14,y,w,'Visor '+(p.visor?'on':'off')+(p.bat<.5&&p.bat>0?' (low: slow)':''),p.bat,p.bat<.5?'#e0452f':'#25b8ff');y-=36}
-  ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(10,y-18,w+8,26);ctx.fillStyle=p.clear?['#888','#3a7bd5','#d58a3a','#c0392b','#9b59b6','#e0b020'][p.clear]:'#888';ctx.font='bold 14px monospace';ctx.textAlign='left';ctx.fillText(p.clear?'Keycard: Level '+p.clear:'Keycard: none',14,y);
-  if(p.noise===0&&keys.has('c')){ctx.fillStyle='#7bd389';ctx.font='13px monospace';ctx.fillText('Sneaking (silent)',14,y-26)}
-  // objective
-  let obj;
-  if(role==='d')obj=p.clear<1?'Find a keycard (SCP-096\'s room, below)':p.clear<3?'Refine your keycard in SCP-914 (top middle)':'Reach the EXIT gate (top right, Level 3 door)';
-  else obj='Re-contain: SCP-173 '+(s1.contained?'✓':'✗')+'   SCP-096 '+(s9.contained?'✓':'✗');
-  ctx.font='15px monospace';const tw=ctx.measureText(obj).width;ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(10,10,Math.min(cw-20,tw+16),28);ctx.fillStyle='#e0b020';ctx.fillText(obj,18,29);
-  // prompt
-  let pr='';
-  if(role==='d'&&Math.hypot(p.x-23,p.y-3)<2.3)pr=G.busy914>0?'SCP-914 is refining...':'E: put keycard in SCP-914 (setting: Fine)';
-  if(G.s173.podSees&&!G.s173.contained&&dist(p,G.s173)<9&&!pr)pr='SCP-131 is watching SCP-173. Safe to blink.';
-  if(role==='m'){if(!s1.contained&&dist(p,s1)<1.7)pr='Hold E while looking at SCP-173';else if(!s9.contained&&dist(p,s9)<1.4)pr=s9.st==='calm'?'Hold E to bag SCP-096':'Too dangerous now!'}
-  if(G.contain>0){const need=G.containWhat==='173'?2.5:2;pr='Containing... '+Math.round(G.contain/need*100)+'%'}
-  if(pr){ctx.font='15px monospace';ctx.textAlign='center';const w2=ctx.measureText(pr).width+20;ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(cw/2-w2/2,ch-76,w2,28);ctx.fillStyle='#fff';ctx.fillText(pr,cw/2,ch-57)}
-  if(G.msgs.length){const m=G.msgs[0].t;ctx.font='16px monospace';ctx.textAlign='center';const w3=Math.min(cw-20,ctx.measureText(m).width+24);ctx.fillStyle='rgba(18,22,21,.9)';ctx.fillRect(cw/2-w3/2,52,w3,32);ctx.fillStyle='#d8e0dc';ctx.fillText(m,cw/2,73)}
-  ctx.textAlign='left';
-}
+// ================= INPUT =================
+const keys={};
+addEventListener("keydown",e=>{if(st.pad)return;
+ if(e.code==="Tab"){e.preventDefault();if(started&&!st.over&&!st.db)toggleDir();return;}
+ if(e.code==="KeyI"&&started&&!st.over){toggleDB();return;}
+ keys[e.code]=true;if(!started||st.over||st.director||st.db)return;
+ if(e.code==="KeyE")interact();if(e.code==="KeyG")useItem();
+ if(e.code==="KeyF"&&P.hasFlash){P.flash=!P.flash;tone(900,.05,"square",.03);}
+ if(e.code==="Space"){e.preventDefault();if(P.closed<=0){P.closed=.22;P.blink=1;}}if(e.code==="KeyC")P.crouch=!P.crouch;
+ if(/^Digit[1-8]$/.test(e.code)){const i=+e.code.slice(5)-1;if(i<P.inv.length){P.sel=i;renderSlots();}}});
+addEventListener("keyup",e=>{keys[e.code]=false;});
+const cv=$("c");
+const lock=()=>{if(started&&!st.over&&!st.director&&!st.db&&!st.pad&&document.pointerLockElement!==cv){try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}}};
+cv.addEventListener("click",lock);
+addEventListener("mousemove",e=>{if(document.pointerLockElement!==cv||st.director)return;P.yaw-=e.movementX*.0022;P.pitch=Math.max(-1.35,Math.min(1.35,P.pitch-e.movementY*.0022));});
 
-/* ---------- input & loop ---------- */
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(state!=='play'){if(k==='r'&&state==='end')newGame(role);return}
-  if(k===' '){e.preventDefault();if(!G.pl.hold){G.pl.hold=true}}
-  if(k==='e'&&!keys.has('e'))use();
-  if(k==='v'&&role==='m'){G.pl.visor=!G.pl.visor;msg('Visor '+(G.pl.visor?'on':'off'),1.5)}
-  if(k==='r')newGame(role);
-  keys.add(k)});
-addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys.delete(k);if(k===' '&&G){G.pl.hold=false;G.pl.blink=1}});
-addEventListener('blur',()=>{keys.clear();if(G)G.pl.hold=false});
-addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
-function use(){const p=G.pl;
-  if(role==='d'&&Math.hypot(p.x-23,p.y-3)<2.3&&G.busy914<=0){
-    if(p.clear<1)msg('You have nothing to put in. Find a keycard first.');
-    else if(p.clear>=3)msg('Your Level 3 card already opens the exit.');
-    else{G.busy914=2.5;msg('You set SCP-914 to Fine and turn the key...',2.5);noise(2.4,120,.25,.8)}}}
-document.querySelectorAll('[data-role]').forEach(b=>b.addEventListener('click',()=>{audio();newGame(b.dataset.role)}));
-document.getElementById('again').addEventListener('click',()=>{audio();newGame(role)});
-document.getElementById('toMenu').addEventListener('click',()=>{state='menu';document.getElementById('end').hidden=true;document.getElementById('menu').hidden=false});
-if(matchMedia('(pointer:coarse)').matches&&!matchMedia('(pointer:fine)').matches)document.getElementById('touchnote').hidden=false;
-let last=performance.now();
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(state==='play'){update(dt)}if(G)draw();requestAnimationFrame(loop)}
-requestAnimationFrame(loop);
+// ================= INVENTORY =================
+function give(kind,lvl){if(P.inv.length>=8){msg("Inventory full (8 items)");return false;}P.inv.push({kind,lvl:lvl||0});renderSlots();return true;}
+function take(i){const it=P.inv.splice(i,1)[0];if(P.sel>=P.inv.length)P.sel=Math.max(0,P.inv.length-1);
+ if(it.kind==="ring")P.ring=false;if(it.kind==="locket")P.locket=false;renderSlots();return it;}
+const itemName=i=>i.kind==="card"?"Level "+i.lvl+" keycard":ITEMS[i.kind]+(i.kind==="ring"&&P.ring?" (worn)":"")+(i.kind==="locket"&&P.locket?" (open)":"");
+function renderSlots(){$("slots").innerHTML=P.inv.map((it,i)=>`<div class="slot${i===P.sel?" sel":""}"><b>${i+1}</b><span></span></div>`).join("");
+ [...$("slots").querySelectorAll("span")].forEach((s,i)=>s.textContent=itemName(P.inv[i]));}
+function useItem(){const it=P.inv[P.sel];if(!it){msg("No item selected · pick things up with E");return;}
+ switch(it.kind){
+  case "pill":P.hp=100;P.mut=0;P.antimeme=60;take(P.sel);msg("SCP-500: every injury and affliction cured.",3.5);tone(660,.3,"sine",.07);break;
+  case "ring":P.ring=!P.ring;renderSlots();msg(P.ring?"SCP-714 on: cognitohazards can't touch you. Stamina recovers slowly.":"SCP-714 removed.");break;
+  case "locket":P.locket=!P.locket;renderSlots();msg(P.locket?"SCP-427 open: wounds close, but your flesh is changing.":"SCP-427 closed.");break;
+  case "battery":P.bat=1;take(P.sel);msg(P.hasFlash?"Flashlight battery replaced.":"Battery charged · find a flashlight.");break;
+  case "acid":{let best=null,bd=7;for(const h of hostiles){const d=dP(h);if(h.g.visible!==false&&d<bd){bd=d;best=h;}}take(P.sel);
+   if(best){best.stun=5;msg(best.name+" doused in acid · stunned for 5s");noiseBurst(1400,.4,.4);}else msg("You throw the acid at nothing.");break;}
+  case "cup":msg("An empty paper cup.");break;
+  default:msg(itemName(it)+" · can't be used directly. Try SCP-914 or a door.");}}
+
+// ================= INTERACTION =================
+const near=(x,z,r)=>Math.hypot(P.x-x,P.z-z)<r;
+function facingDoor(){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);let best=null,bd=3.2;
+ for(const d of doors){const dx=ctr(d.x)-P.x,dz=ctr(d.y)-P.z,dist=Math.hypot(dx,dz);if(dist<bd&&dist>0.01&&(dx*fx+dz*fz)/dist>.55){bd=dist;best=d;}}return best;}
+function currentPrompt(){const k=st.k914,sel=P.inv[P.sel];
+ for(const p of pickups)if(near(p.x,p.z,1.6))return["Pick up "+(p.kind==="card"?"Level "+p.lvl+" keycard":ITEMS[p.kind]),()=>pick(p)];
+ for(const z of zombies)if(near(z.x,z.z,1.8)&&has("shiv")>=0)return["Stab SCP-049-2 with the shiv",()=>{scene.remove(z.g);zombies.splice(zombies.indexOf(z),1);hostiles.splice(hostiles.indexOf(z),1);noiseBurst(500,.3,.4);msg("The instance drops.");}];
+ for(const p of pods)if(!p.follow&&near(p.x,p.z,2))return["Wave at SCP-131",()=>{p.follow=true;tone(1200,.1,"sine",.06);tone(1500,.1,"sine",.06);msg("SCP-131 trundles after you. It will stare at SCP-173 for you.");}];
+ if(!s096.bag&&s096.state==="docile"&&near(s096.x,s096.z,1.9)&&has("bag")>=0)return["Pull the bag over SCP-096's head",()=>{take(has("bag"));s096.bag=true;s096.bagM.visible=true;s096.head.visible=false;msg("SCP-096 is hooded. Its face can't be seen now.",4);}];
+ if(near(66,9,2.2)&&sel&&k.intake===null&&!k.run)return["Place "+itemName(sel)+" in SCP-914 intake",()=>{k.intake=take(P.sel);msg(itemName(k.intake)+" placed in the intake booth.");tone(300,.1,"square",.05);}];
+ if(near(74,9.4,1.8)&&!k.run)return["Turn selector dial  ·  "+SETS[k.set],()=>{k.set=(k.set+1)%5;tone(180,.08,"square",.06);}];
+ if(near(78,9.4,1.8)&&!k.run)return["Wind the key  ·  refine on "+SETS[k.set],run914];
+ if(near(9,58,2.2))return["Use SCP-294 coffee machine"+(has("coin")>=0?"":" (needs a coin)"),open294];
+ if(near(124,81,2)&&(s106.state==="hunt"||s106.state==="waiting"))return["Pull the Femur Breaker lever",()=>femur(false)];
+ if(near(116,81,2)&&s079.state==="active")return["Pull SCP-079's cooling breakers",()=>{kill079("A D-Class pulled the cooling breakers.");}];
+ if(inPocket(P.z)&&near(ctr(20),ctr(29),2))return["Step into the light",leavePocket];
+ const d=facingDoor();if(d){let t=d.name;if(d.lvl===9)t+="  ·  Site Director control only";else if(d.jam)t+="  ·  mechanism jammed";else t+="  ·  Level "+d.lvl+(d.open?" (close)":" (open)");return[t,()=>useDoor(d)];}
+ if(near(130,40,2.6))return[card()>=4?"Call the Gate A elevator":"Gate A elevator  ·  Level 4 required",()=>{if(card()>=4)end(true);else msg("ACCESS DENIED · Level 4 clearance required");}];
+ return null;}
+function interact(){const p=currentPrompt();if(p)p[1]();}
+function pick(p){if(!give(p.kind,p.lvl))return;scene.remove(p.g);pickups.splice(pickups.indexOf(p),1);tone(880,.08,"sine",.06);
+ if(p.kind==="battery"&&!P.hasFlash){take(P.inv.length-1);P.hasFlash=true;P.flash=true;P.bat=1;msg("Flashlight acquired · [F] to toggle");}
+ else msg((p.kind==="card"?"Level "+p.lvl+" keycard":ITEMS[p.kind])+" picked up · slot "+P.inv.length);}
+function useDoor(d){if(d.lvl===9){msg("Containment door · only the Site Director can operate it [Tab]");return;}
+ if(d.jam){msg(P.crouch?"Crawl under the jammed door.":"Jammed half-open · maintenance budget cut. Crouch [C] to crawl under.");return;}
+ if(d.locked){msg("LOCKED BY "+(d.by79?"SCP-079":"SITE DIRECTOR"));tone(160,.25,"square",.06);return;}
+ if(!st.power){msg("No power · door readers offline");tone(120,.25,"square",.06);return;}
+ if(card()<d.lvl){msg("ACCESS DENIED · Level "+d.lvl+" required");tone(160,.25,"square",.06);return;}
+ d.open=!d.open;tone(d.open?440:330,.15,"triangle",.07);P.noise=Math.max(P.noise,12);}
+// ---- SCP-914 ----
+function run914(){const k=st.k914;if(!st.power){msg("SCP-914 has no power");return;}k.run=8;msg("The Clockworks begin to turn…",4);for(let i=0;i<8;i++)setTimeout(()=>tone(90+Math.random()*40,.25,"square",.05),i*900);}
+function finish914(){const k=st.k914,it=k.intake;k.intake=null;if(!it){msg("Nothing was in the intake booth.");return;}
+ const s=k.set,out=[];let txt="",bad=false;const VF=s===4;
+ if(VF&&Math.random()<.35){surge();out.push(it);txt="VERY FINE · OVERLOAD. Power surge across the site!";bad=true;
+  if(Math.random()<.5){txt+=" Something crawled out of the output booth.";const c={x:86,z:9,g:new THREE.Group(),risen:false,t:0};corpses.push(c);c.g.children.push({material:mDark});raise(c);}}
+ else switch(it.kind){
+  case "card":{const l=[0,it.lvl-1,it.lvl,it.lvl+1,it.lvl+2][s];if(l>0)out.push({kind:"card",lvl:Math.min(l,5)});txt=l>0?"Level "+Math.min(l,5)+" keycard came out.":"The keycard came out as shredded plastic.";break;}
+  case "scrap":if(s>=3){out.push({kind:"shiv"});txt="A wicked improvised shiv.";}else if(s===2){out.push(it);txt="Same scrap.";}else txt="Reduced to filings.";break;
+  case "coin":if(s===4){out.push({kind:"coin"},{kind:"coin"});txt="Two coins came out.";}else if(s>=2){out.push(it);txt="One coin.";}else txt="A flattened slug of metal.";break;
+  case "battery":if(s>=3){out.push({kind:"battery"});txt="An overcharged battery.";}else if(s===2){out.push(it);txt="Same battery.";}else txt="Leaking acid and scrap.";break;
+  case "pill":if(s===4){out.push(it,{kind:"pill"});txt="Two SCP-500 pills!";}else if(s>=2){out.push(it);txt="The pill, unchanged.";}else txt="Red powder. Wasted.";break;
+  case "cup":if(s>=3){out.push({kind:"acid"});txt="The cup came back full of acid.";}else{out.push(it);txt="A cup.";}break;
+  default:if(s<=1)txt="Destroyed.";else{out.push(it);txt="It came back unchanged.";}}
+ out.forEach((o,i)=>addPickup(o.kind,86+(i%2)*.6,9+i*.5,o.lvl));
+ if(!bad){st.funds+=150;dlog("914 test logged · +$150");}msg(SETS[s]+" · "+txt,4.5);}
+function surge(){st.surge=6;setPower(false,true);tone(60,1.2,"sawtooth",.15);}
+function setPower(on,why){st.power=on;$("pwrst").textContent=on?"Online":"Offline"+(why?" · "+(why===true?"surge":why):"");$("pwrbtn").textContent=on?"Cut power":"Restore power";
+ if(!on)msg(why===true?"POWER SURGE · SITE LIGHTS DOWN":why==="079"?"SCP-079 SHUT DOWN THE GRID":"POWER CUT BY SITE DIRECTOR",3);}
+// ---- SCP-294 ----
+function open294(){if(has("coin")<0){msg("SCP-294 needs a coin.");return;}st.pad=true;try{document.exitPointerLock();}catch(e){}$("pad").style.display="grid";$("padin").value="";setTimeout(()=>$("padin").focus(),30);}
+function close294(){st.pad=false;$("pad").style.display="none";for(const k in keys)keys[k]=false;}
+$("padx").onclick=close294;
+$("padf").addEventListener("submit",e=>{e.preventDefault();const q=$("padin").value.trim().toLowerCase();if(!q)return;take(has("coin"));close294();
+ const D=[[/coffee|espresso|latte/,()=>{P.stam=1;P.coffee=40;return"Hot coffee. Stamina recovers twice as fast.";}],
+  [/adrenaline|epinephrine/,()=>{P.adren=20;P.stam=1;return"Adrenaline. Unlimited sprint for 20 seconds.";}],
+  [/courage/,()=>{P.courage=35;return"Liquid courage. Your eyes stay open twice as long.";}],
+  [/acid/,()=>{give("acid");return"A cup of hissing acid. Select it and press G to throw.";}],
+  [/water|tea|juice|soda|milk/,()=>{P.hp=Math.min(100,P.hp+15);return"Refreshing. +15 health.";}],
+  [/amnestic|anti.?meme|memetic/,()=>{P.antimeme=60;return"Anti-memetic agent. Immune to SCP-012 for a minute.";}],
+  [/blood|bleach|poison|cyanide|lava|mercury/,()=>{hurt(45,"294");return"You drink it anyway. That was a mistake.";}],
+  [/nothing|cup|empty/,()=>{give("cup");return"An empty cup.";}]];
+ let r="OUT OF RANGE · your coin is not returned.";for(const[re,f]of D)if(re.test(q)){r=f();break;}msg("SCP-294: "+r,4.5);tone(500,.15,"sine",.06);lock();});
+// ---- SCP-106 / Pocket ----
+function femur(byDirector){if(s106.state==="contained"||s106.state==="dormant")return false;if(!st.power){msg("Femur Breaker has no power");return false;}
+ noiseBurst(700,1.2,.6);tone(220,1.4,"sawtooth",.1);s106.state="contained";s106.g.visible=false;msg("A scream echoes through HCZ. SCP-106 returns to its cell.",5);dlog("Femur Breaker used · Ethics Committee notified");return true;}
+function toPocket(){P.saved=[P.x,P.z];P.x=ctr(2);P.z=ctr(25);hurt(15,"106");s106.g.visible=false;s106.state="waiting";s106.respawn=35;msg("You sink through the floor into SCP-106's Pocket Dimension.",5);noiseBurst(200,1,.5);}
+function leavePocket(){P.x=ctr(22+Math.floor(Math.random()*8));P.z=ctr(14.5);msg("You claw your way back into Heavy Containment.",4);}
+// ---- SCP-079 ----
+function kill079(t){s079.state="offline";$("n79").textContent="Offline";msg("SCP-079 OFFLINE · "+t,4);dlog("SCP-079 disconnected");}
+function act079(){const r=Math.random();
+ if(r<.35){const c=doors.filter(d=>d.locked&&!d.jam);if(c.length){const d=c[Math.random()*c.length|0];d.locked=false;d.open=true;dlog("079 unlocked "+d.name);msg("SCP-079: \"YOUR LOCKS ARE MINE.\"",3);return;}}
+ if(r<.6&&st.power&&st.surge<=0){setPower(false,"079");st.surge=8;dlog("079 cut the grid");return;}
+ const c=doors.filter(d=>!d.jam&&d.lvl!==9&&!d.locked);const d=c[Math.random()*c.length|0];d.locked=true;d.by79=true;d.open=false;dlog("079 locked "+d.name);msg("SCP-079 sealed "+d.name,3);
+ setTimeout(()=>{if(d.by79){d.locked=false;d.by79=false;}},20000);}
+
+// ================= DIRECTOR / DATABASE =================
+function renderDoorList(){$("doorlist").innerHTML=doors.map((d,i)=>{const s=d.jam?"Jammed":d.locked?(d.by79?"Locked by 079":"Locked"):d.open?"Open":"Closed";
+ const btn=d.lvl===9?`<button data-i="${i}" data-a="t" class="${d.open?"red":""}">${d.open?"Seal":"Open"}</button>`:d.jam?`<button disabled>Jammed</button>`:`<button data-i="${i}" data-a="l" class="${d.locked?"warn":""}">${d.locked?"Unlock":"Lock"}</button>`;
+ return `<div class="row"><div><b></b><div class="st">${s}</div></div>${btn}</div>`;}).join("");[...$("doorlist").querySelectorAll(".row b")].forEach((b,i)=>b.textContent=doors[i].name);}
+$("doorlist").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;const d=doors[+b.dataset.i];
+ const occ=[[scp.x,scp.z],[P.x,P.z],[s049.x,s049.z],[s939.x,s939.z]].some(([x,z])=>{const[t,u]=tl(x,z);return t===d.x&&u===d.y;});if(occ){msg("Obstruction in doorway · cannot close");return;}
+ if(b.dataset.a==="t")d.open=!d.open;else{d.locked=!d.locked;d.by79=false;if(d.locked)d.open=false;}tone(300,.1,"square",.05);renderDoorList();});
+$("pwrbtn").onclick=()=>{if(st.surge>0)return;setPower(!st.power);};
+$("mtfbtn").onclick=()=>{if(st.mtf!=="idle"||st.funds<600)return;st.funds-=600;st.mtf="inbound";st.eta=25;msg("Epsilon-11 'Nine-Tailed Fox' inbound · ETA 25s",3);};
+$("fbbtn").onclick=()=>{if(st.funds<300||s106.state==="contained"||s106.state==="dormant"){msg(s106.state!=="hunt"&&s106.state!=="waiting"?"SCP-106 is already contained":"Not enough funds");return;}if(femur(true))st.funds-=300;};
+$("b79").onclick=()=>{if(s079.state!=="active"||st.funds<500)return;st.funds-=500;kill079("Network isolated by the Site Director.");};
+$("backbtn").onclick=()=>toggleDir();
+function toggleDir(){st.director=!st.director;$("dir").style.display=st.director?"block":"none";$("cross").style.display=st.director?"none":"block";
+ if(st.director){try{document.exitPointerLock();}catch(e){}renderDoorList();}}
+const DB=[
+ ["Light Containment",[["SCP-914","The Clockworks",1,"Refine keycards, scrap, coins, batteries, cups and pills across five settings. Safe tests earn the Director funds; Very Fine can surge the grid or spit out something alive."],
+  ["SCP-500","Panacea",1,"One pill in the HCZ medical room cures everything: full health, mutation reset, a minute of anti-memetic protection. 914 on Very Fine can duplicate it."],
+  ["SCP-294","The Coffee Machine",1,"Breakroom. Spend a coin and type a liquid: coffee, adrenaline, liquid courage, water, amnestic, acid to throw. Ask for poison and you drink it."],
+  ["SCP-012","A Bad Composition",1,"Behind a Level 2 door. Look at it and it drags your view and your feet toward it, then bleeds you. Close your eyes (hold Q), wear SCP-714, or take an anti-memetic."],
+  ["SCP-131","The 'Eye Pods'",1,"Two of them wait in the cell block. Wave at one and it follows you and keeps staring at SCP-173, so blinking stops being fatal."],
+  ["SCP-999","The Tickle Monster",1,"Wanders the LCZ corridors. A hug refills stamina, heals you and clears SCP-012's pull."],
+  ["SCP-427","Lovecraftian Locket",1,"In the SCP-012 chamber. Open it to heal fast, but the mutation meter climbs. Leave it open too long and you become SCP-427-1."],
+  ["SCP-714","The Jaded Ring",1,"In Storage B. Wear it to ignore SCP-012 completely; stamina recovers at a third of the speed."]]],
+ ["Heavy Containment",[["SCP-173","The Sculpture",1,"Moves only when nobody with open eyes can see it, and darkness counts. MTF and SCP-131 can watch it for you."],
+  ["SCP-096","The Shy Guy",1,"Sits weeping in its cell. See its face for a moment and it screams, then tears through any door to reach you. A cloth bag from the breakroom neutralises it."],
+  ["SCP-106","The Old Man",1,"Breaks out after you reach HCZ, walks through walls and leaves corrosion. Its touch drops you into the Pocket Dimension maze. The Femur Breaker sends it back."],
+  ["SCP-049","The Plague Doctor",1,"Wakes when its door opens. Its touch kills, and it raises nearby corpses as SCP-049-2. A shiv from SCP-914 (scrap on Fine) stops the instances; acid stuns."],
+  ["SCP-939","With Many Voices",1,"A blind hunter in the HCZ corridor. It tracks noise: sprinting and doors are loud, crouching is silent. It mimics the voices of the dead."],
+  ["SCP-079","Old AI",1,"Wakes a minute after the breach and fights the Director: unlocks your locks, seals doors, cuts power. Pull its cooling breakers in the HCZ medical room, or isolate it for $500."],
+  ["SCP-682","Hard-to-Destroy Reptile",0,"Acid vat and blackout breach. Built in the Unreal C++ project."],
+  ["SCP-457","Burning Man",0,"Spreading fire, halon and oxygen venting. Built in the Unreal C++ project."]]],
+ ["Sub-level, spatial and cognitohazard",[["SCP-372","Peripheral Jumper",1,"Flickers at the edge of your vision after the breach and drains your stamina. You will never catch it."],
+  ["SCP-008","Zombie Plague",0,"Airborne infection. Built in the Unreal C++ project."],["SCP-3008","The Infinite IKEA",0,"Endless warehouse portal. Built in the Unreal C++ project."],
+  ["SCP-1048","Builder Bear",0,"Bear that builds killer replicas. Built in the Unreal C++ project."],["SCP-035","Possessive Mask",0,"Possesses a host. Built in the Unreal C++ project."],
+  ["SCP-058 / SCP-3199","Heart of Darkness · Humans, Refuted",0,"Biological Keter threats for MTF. Built in the Unreal C++ project."],["SCP-2006","Too Spooky",0,"Shapeshifter that becomes what you fear. Built in the Unreal C++ project."]]]];
+$("dblist").innerHTML=DB.map(([tier,list])=>`<div class="tier">${tier}</div><div class="grid">${list.map(([id,nm,on,tx])=>`<div class="e"><span class="tag${on?"":" off"}">${on?"PLAYABLE HERE":"UNREAL BUILD"}</span><h4>${id} · ${nm}</h4><p>${tx}</p></div>`).join("")}</div>`).join("");
+function toggleDB(){st.db=!st.db;$("db").style.display=st.db?"block":"none";if(st.db){try{document.exitPointerLock();}catch(e){}}}
+$("dbclose").onclick=toggleDB;
+
+// ================= MTF =================
+function spawnMTF(){st.mtf="deployed";const cp=doorAt(19,7);if(!cp.locked)cp.open=true;msg("Epsilon-11 deployed · Checkpoint HCZ-A opened",4);
+ for(let i=0;i<3;i++){const g=new THREE.Group();box(.55,1.2,.35,M({color:0x1d2630,roughness:.7}),0,1.0,0,g);ball(.17,M({color:0x111418}),0,1.8,0,g);
+  box(.3,.08,.05,new THREE.MeshBasicMaterial({color:0x66e0ff}),0,1.82,.17,g);box(.08,.08,.7,mDark,.2,1.25,.35,g);ringMark(0x44aaff,g,1);
+  const u={x:ctr(18+i),z:ctr(11),g,path:[],rep:0};g.position.set(u.x,0,u.z);scene.add(g);st.units.push(u);}}
+function updMTF(dt){if(st.mtf==="inbound"){st.eta-=dt;$("mtfst").textContent="Inbound · ETA "+Math.max(0,Math.ceil(st.eta))+"s";if(st.eta<=0){spawnMTF();$("mtfst").textContent="Deployed · hunting SCP-173";}}
+ for(const u of st.units){if(!scp.contained&&Math.hypot(scp.x-u.x,scp.z-u.z)>2.2)agentMove(u,scp.x,scp.z,3.4,dt,1,.25);u.g.position.set(u.x,0,u.z);u.g.rotation.y=Math.atan2(scp.x-u.x,scp.z-u.z);}}
+
+// ================= HOSTILE UPDATES =================
+function watchers173(){let seen=playerSees(scp.x,scp.z,[1.95,1.0,.25]);
+ for(const u of st.units)if(Math.hypot(scp.x-u.x,scp.z-u.z)<16&&los(u.x,u.z,scp.x,scp.z))seen=true;
+ for(const p of pods)if(p.follow&&Math.hypot(scp.x-p.x,scp.z-p.z)<14&&los(p.x,p.z,scp.x,scp.z)&&(st.power||Math.hypot(scp.x-p.x,scp.z-p.z)<4))seen=true;return seen;}
+function upd173(dt){if(!scp.active||scp.contained)return;
+ if(watchers173()){scp.moving=false;for(const u of st.units)if(Math.hypot(scp.x-u.x,scp.z-u.z)<2.8){scp.recon+=dt;if(scp.recon>3){scp.contained=true;scp.g.visible=false;msg("SCP-173 RECONTAINED BY EPSILON-11",5);}break;}return;}
+ if(inPocket(P.z))return;if(!scp.moving){scp.moving=true;noiseBurst(380,.45,.55);}
+ agentMove(scp,P.x,P.z,10,dt,0,.3);scp.g.position.set(scp.x,0,scp.z);face(scp);if(dP(scp)<1.05)end(false,"173");}
+function upd131(dt){for(const p of pods){if(!p.follow)continue;const d=dP(p);if(d>2.2&&!inPocket(P.z))agentMove(p,P.x,P.z,4.2,dt,0,.25);p.g.position.set(p.x,0,p.z);
+ const tgt=scp.active&&!scp.contained&&Math.hypot(scp.x-p.x,scp.z-p.z)<16?scp:P;p.g.rotation.y=Math.atan2(tgt.x-p.x,tgt.z-p.z);}}
+function upd999(dt){if(!s999.goal||Math.hypot(s999.goal[0]-s999.x,s999.goal[1]-s999.z)<1){const spots=[[5.5,5.5],[12,5.5],[20,5.5],[8,10],[11,14],[14,10],[3,2]];const s=spots[Math.random()*spots.length|0];s999.goal=[ctr(s[0]),ctr(s[1])];}
+ agentMove(s999,s999.goal[0],s999.goal[1],1.4,dt,0,.35);s999.g.position.set(s999.x,Math.abs(Math.sin(st.t*3))*.08,s999.z);s999.cd-=dt;
+ if(dP(s999)<1.5&&s999.cd<=0){s999.cd=8;P.stam=1;P.hp=Math.min(100,P.hp+30);P.antimeme=Math.max(P.antimeme,8);msg("SCP-999 hugs you. Everything is going to be fine.",3);tone(880,.2,"sine",.05);tone(1100,.25,"sine",.05);}}
+function upd372(dt){if(st.phase!=="breach"||inPocket(P.z))return;if(v372>0){v372-=dt;if(v372<=0)s372.visible=false;return;}t372-=dt;
+ if(t372<=0){t372=18+Math.random()*20;const side=Math.random()<.5?1:-1,a=P.yaw+side*1.15,x=P.x-Math.sin(a)*4,z=P.z-Math.cos(a)*4;
+  if(!blocked(x,z,.2,false)){s372.position.set(x,1.3,z);s372.visible=true;v372=.18;P.stam=Math.max(0,P.stam-.3);noiseBurst(2400,.2,.25);}}}
+function upd012(dt){const x=46,z=70,d=Math.hypot(x-P.x,z-P.z);P.pull012=false;
+ if(d>7||P.ring||P.antimeme>0||eyesShut()||!los(P.x,P.z,x,z)||!lit(d))return;P.pull012=true;
+ const want=Math.atan2(-(x-P.x),-(z-P.z));let df=want-P.yaw;while(df>Math.PI)df-=2*Math.PI;while(df<-Math.PI)df+=2*Math.PI;P.yaw+=df*Math.min(1,dt*2.2);P.pitch+=(-.35-P.pitch)*Math.min(1,dt*1.5);
+ if(d>1.4){const mx=(x-P.x)/d*.7*dt,mz=(z-P.z)/d*.7*dt;if(!blocked(P.x+mx,P.z+mz,.3,false)){P.x+=mx;P.z+=mz;}}
+ if(d<2.4)hurt(8*dt,"012");}
+function upd096(dt){if(s096.bag)return;const d=dP(s096);s096.sob-=dt;if(d<15&&s096.state==="docile"&&s096.sob<=0){s096.sob=1.6;tone(300+Math.random()*60,.5,"triangle",.012+(15-d)*.002);}
+ if(s096.stun>0){s096.stun-=dt;return;}
+ if(s096.state==="docile"){const hp=s096.g.localToWorld(s096.head.position.clone());
+  const seeing=playerSees(hp.x,hp.z,[2.4])&&(()=>{const fx=-Math.sin(P.yaw)*Math.cos(P.pitch),fy=Math.sin(P.pitch),fz=-Math.cos(P.yaw)*Math.cos(P.pitch);const tx=hp.x-P.x,ty=2.4-P.eye,tz=hp.z-P.z,l=Math.hypot(tx,ty,tz);return (fx*tx+fy*ty+fz*tz)/l>.93;})();
+  s096.face=seeing?s096.face+dt:0;
+  if(s096.face>.15){s096.state="distressed";s096.t=6;msg("YOU SAW ITS FACE.",4);noiseBurst(900,2.5,.5);s096.g.rotation.y=Math.atan2(P.x-s096.x,P.z-s096.z);}}
+ else if(s096.state==="distressed"){s096.t-=dt;s096.g.position.y=Math.random()*.03;if(Math.random()<.2)noiseBurst(1100,.3,.2);if(s096.t<=0){s096.state="enraged";msg("SCP-096 IS COMING FOR YOU",3);}}
+ else if(s096.state==="enraged"){if(inPocket(P.z))return;agentMove(s096,P.x,P.z,8.5,dt,2,.3);s096.g.position.set(s096.x,0,s096.z);face(s096);if(d<1.2)end(false,"096");}}
+function upd049(dt){if(!s049.active){const dd=doorAt(24,16);if(dd.open){s049.active=true;msg("\"I sense the Pestilence in you.\" SCP-049 is out.",4);}return;}
+ if(s049.stun>0){s049.stun-=dt;return;}
+ for(const c of corpses)if(!c.risen&&Math.hypot(c.x-s049.x,c.z-s049.z)<3.5){c.t+=dt;if(c.t>3)raise(c);}
+ const d=dP(s049);if(!inPocket(P.z)&&(d<18&&los(s049.x,s049.z,P.x,P.z)||d<8)){agentMove(s049,P.x,P.z,2.5,dt,1,.3);face(s049);}
+ else{const c=corpses.find(c=>!c.risen);if(c)agentMove(s049,c.x,c.z,1.8,dt,1,.3);}
+ s049.g.position.set(s049.x,0,s049.z);if(d<1.0)end(false,"049");
+ for(const z of zombies){if(z.stun>0){z.stun-=dt;continue;}const zd=dP(z);if(zd<14&&!inPocket(P.z)){agentMove(z,P.x,P.z,1.9,dt,0,.3);face(z);}z.g.position.set(z.x,0,z.z);z.hitCd-=dt;if(zd<1.1&&z.hitCd<=0){z.hitCd=1;hurt(20,"0492");}}}
+function upd106(dt){if(s106.state==="contained")return;
+ if(s106.state==="dormant"){if(st.hczAt>=0&&st.t-st.hczAt>40){s106.state="waiting";s106.respawn=0;msg("Black corrosion seeps through the floor…",3);}return;}
+ if(s106.state==="waiting"){if(inPocket(P.z))return;s106.respawn-=dt;if(s106.respawn<=0){const a=Math.random()*6.28;s106.x=P.x+Math.sin(a)*9;s106.z=P.z+Math.cos(a)*9;s106.rise=0;s106.state="hunt";s106.g.visible=true;noiseBurst(150,1.2,.5);msg("SCP-106 rises out of the floor.",3);}return;}
+ if(inPocket(P.z)){s106.g.visible=false;s106.state="waiting";s106.respawn=30;return;}
+ s106.rise=Math.min(1,s106.rise+dt*.5);const dx=P.x-s106.x,dz=P.z-s106.z,d=Math.hypot(dx,dz);if(s106.rise>=1){s106.x+=dx/d*1.5*dt;s106.z+=dz/d*1.5*dt;}
+ s106.g.position.set(s106.x,(s106.rise-1)*2,s106.z);face(s106);s106.tt-=dt;if(s106.tt<=0){s106.tt=1.1;const m=decal(mTar,1.6,s106.x,s106.z);s106.trail.push(m);if(s106.trail.length>40)scene.remove(s106.trail.shift());}
+ if(d<.9&&s106.rise>=1)toPocket();}
+const VOICES=["\"Help… I'm injured in the airlock!\"","\"Is anyone there? Please, I'm hurt…\"","\"D-9341, over here. It's safe.\"","\"Doctor? Doctor, come quick…\""];
+function upd939(dt){if(!s939.active){if(st.hczAt>=0){s939.active=true;s939.g.visible=true;}return;}if(s939.stun>0){s939.stun-=dt;return;}
+ const d=dP(s939);if(!inPocket(P.z)&&P.noise>0&&d<P.noise){s939.goal=[P.x,P.z];s939.hunt=4;}s939.hunt-=dt;
+ if(!s939.goal||Math.hypot(s939.goal[0]-s939.x,s939.goal[1]-s939.z)<1){const sp=[[17,14.5],[23,14.5],[29,14.5],[32,14.5],[19,10]];const s=sp[Math.random()*sp.length|0];s939.goal=[ctr(s[0]),ctr(s[1])];s939.hunt=0;}
+ const ox=s939.x,oz=s939.z;agentMove(s939,s939.goal[0],s939.goal[1],s939.hunt>0?4.6:1.5,dt,0,.4);if(ox!==s939.x||oz!==s939.z)s939.g.rotation.y=Math.atan2(s939.x-ox,s939.z-oz);
+ s939.g.position.set(s939.x,0,s939.z);s939.voice-=dt;if(s939.voice<=0){s939.voice=16+Math.random()*10;if(d<28&&!inPocket(P.z))msg(VOICES[Math.random()*VOICES.length|0],3);}
+ if(d<1.2)end(false,"939");}
+function upd079(dt){if(s079.state==="dormant"){if(st.phase==="breach"&&st.t>70){s079.state="active";s079.t=12;$("n79").textContent="ACTIVE · hacking the facility";msg("SCP-079 is in the network. \"HELLO, DIRECTOR.\"",4);}return;}
+ if(s079.state!=="active")return;s079.t-=dt;if(s079.t<=0){s079.t=26;act079();if(st.director)renderDoorList();}}
+
+// ================= OBJECTIVES =================
+function objectives(){const L=[],b=st.phase!=="intro",c=card();
+ L.push([!b?"Remain in your cell for rollcall":"Survive the breach · keep SCP-173 in sight",true]);
+ if(b){L.push([c<1?"Find a keycard · Research Office 2":"Keycard · Level "+c,c<1]);
+  L.push([c>=3?"Level 3 reached":"Refine your card to Level 3 in SCP-914 (Fine)",c>=1&&c<3]);
+  L.push([st.hczAt<0?"Get through Checkpoint HCZ-A":"Inside Heavy Containment",c>=3&&st.hczAt<0]);
+  L.push([c>=4?"Level 4 · head for Gate A":"Find Level 4 · SCP-049's chamber, or 914 again",st.hczAt>=0&&c<4]);
+  L.push(["Reach the Gate A elevator",c>=4]);L.push(["[Tab] Director · [I] Database of all SCPs",false]);}
+ $("objlist").innerHTML=L.map(([t,on])=>`<p class="${on?"on":""}"></p>`).join("");[...$("objlist").children].forEach((p,i)=>p.textContent=(L[i][1]?"▸ ":"· ")+L[i][0]);}
+
+// ================= LOOP =================
+let started=false,last=0,lastObj="";
+const DEATHS={"173":"SCP-173 reached D-9341 while nobody was watching. Neck snapped at the base of the skull.","096":"SCP-096 found the person who saw its face. Nothing recoverable remained.",
+ "049":"SCP-049 touched D-9341 and declared them cured. They did not stay dead.","0492":"Torn apart by reanimated SCP-049-2 instances.","106":"D-9341 never found the way out of the Pocket Dimension.",
+ "939":"SCP-939 followed the noise. The last thing D-9341 heard was their own voice.","012":"D-9341 finished SCP-012's composition in their own blood.","427":"SCP-427 was left open too long. D-9341 is now SCP-427-1.","294":"D-9341 asked SCP-294 for something lethal, and drank it."};
+function end(win,why){if(st.over)return;st.over=true;siren(false);try{document.exitPointerLock();}catch(e){}
+ $("endt").textContent=win?"ESCAPED":"TERMINATED";$("endt").style.color=win?"#e6b622":"#e0372b";
+ $("endd").textContent=win?"D-9341 rode the Gate A elevator out of Site-19 with "+[scp.contained?"SCP-173 recontained":"SCP-173 still loose",s096.bag?"SCP-096 hooded":"",s106.state==="contained"?"SCP-106 back in its cell":""].filter(Boolean).join(", ")+". The Foundation is already looking for you.":(DEATHS[why]||"D-9341 died.");
+ $("end").style.display="grid";if(!win)tone(70,.6,"sawtooth",.2);}
+function step(dt){st.t+=dt;
+ if(st.phase==="intro"){if(st.t>2&&st.t<2.1)msg("D-9341 · remain in your cell for rollcall.",4);if(st.t>8)lights.forEach(o=>o.flick=true);
+  if(st.t>10){st.phase="breach";doorAt(4,4).open=true;doorAt(3,7).open=true;scp.active=true;siren(true);lights.forEach((o,i)=>o.flick=i===3||i===6||i===13);msg("CONTAINMENT BREACH · SCP-173 HAS LEFT ITS CHAMBER",5);}}
+ if(st.hczAt<0&&inHCZ(P.x,P.z)){st.hczAt=st.t;msg("HEAVY CONTAINMENT ZONE · it's quieter here. Walk.",4);}
+ // buffs
+ for(const k of["coffee","adren","courage","antimeme"])P[k]=Math.max(0,P[k]-dt);
+ P.held=!!keys.KeyQ&&!st.director;
+ // movement + noise
+ const moving=(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD)&&!st.director;const sprint=keys.ShiftLeft&&!P.crouch&&(P.stam>0.05||P.adren>0)&&moving;
+ const sp=P.crouch?1.6:(sprint?5.6:3.3);if(sprint&&P.adren<=0)P.stam=Math.max(0,P.stam-dt*.22);else if(!sprint)P.stam=Math.min(1,P.stam+dt*.12*(P.coffee>0?2:1)*(P.ring?.33:1));
+ P.noise=Math.max(0,P.noise-dt*20);if(moving)P.noise=Math.max(P.noise,P.crouch?0:sprint?22:6);
+ let mx=0,mz=0;const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);if(keys.KeyW){mx+=fx;mz+=fz;}if(keys.KeyS){mx-=fx;mz-=fz;}if(keys.KeyA){mx+=fz;mz-=fx;}if(keys.KeyD){mx-=fz;mz+=fx;}
+ const ml=Math.hypot(mx,mz);if(ml>0&&!st.director){mx=mx/ml*sp*dt;mz=mz/ml*sp*dt;if(!blocked(P.x+mx,P.z,.3,P.crouch))P.x+=mx;if(!blocked(P.x,P.z+mz,.3,P.crouch))P.z+=mz;}
+ P.eye+=((P.crouch?1.0:1.65)-P.eye)*Math.min(1,dt*10);
+ // eyes
+ if(P.closed>0)P.closed-=dt;else if(P.held)P.blink=Math.min(1,P.blink+dt*.6);else{P.blink-=dt/BLINK*(st.power?1:1.25)*(P.courage>0?.5:1);if(P.blink<=0){P.closed=.22;P.blink=1;}}
+ if(P.flash&&P.bat>0)P.bat=Math.max(0,P.bat-dt/140);spot.intensity=P.flash&&P.bat>0?2.4:0;
+ // artifacts
+ if(P.locket){P.hp=Math.min(100,P.hp+5*dt);P.mut+=dt;if(P.mut>=60)end(false,"427");}else P.mut=Math.max(0,P.mut-dt*.25);
+ if(inPocket(P.z))hurt(1.2*dt,"106");
+ // 914
+ const k=st.k914;if(k.run>0){k.run-=dt;key914.rotation.z+=dt*5;if(k.run<=0){k.run=0;finish914();}}
+ dial.rotation.y+=((-k.set*0.9+1.8)-dial.rotation.y)*Math.min(1,dt*8);
+ if(st.surge>0){st.surge-=dt;if(st.surge<=0){setPower(true);msg("Site power restored",2.5);}}
+ for(const d of doors){const target=d.open?WH/2+WH*.96:(d.jam?WH/2+1.3:WH/2);d.mesh.position.y+=(target-d.mesh.position.y)*Math.min(1,dt*5);
+  d.mark.material.color.setHex(d.jam?0xe6b622:d.locked?0xe0372b:d.open?0x44dd66:0x8a9aa0);}
+ const on=st.power;lights.forEach(o=>{let i=on?o.base:0;if(on&&o.flick&&Math.random()<.08)i*=Math.random()*.3;o.l.intensity=i;o.f.material.color.setHex(i>.3?0xf6f8ff:0x222222);});
+ const alarm=st.phase==="breach";const pulse=(Math.sin(st.t*4)+1)/2;emerg.forEach(l=>l.intensity=alarm||!on?(on?.45:1.3)*pulse:0);
+ const pk=inPocket(P.z);pocketLight.intensity=pk?1.6:0;pocketLight.position.set(P.x,2.5,P.z);FOG.color.setHex(pk?0x1a0603:0x070909);FOG.density=pk?.09:.05;
+ hemi.intensity=on?.18:.05;$("alarm").style.opacity=alarm?pulse*.5:0;
+ upd173(dt);upd131(dt);upd999(dt);upd372(dt);upd012(dt);upd096(dt);upd049(dt);upd106(dt);upd939(dt);upd079(dt);updMTF(dt);
+ if(pk&&near(ctr(20),ctr(29),1.3))leavePocket();
+ elevLight.material.color.setHex(card()>=4?0x33ff66:0xff3333);pocketExit.material.color.setHSL((st.t*.2)%1,.4,.85);
+ pickups.forEach(p=>{p.g.rotation.y+=dt*1.5;p.g.position.y=.9+Math.sin(st.t*2)*.06;});}
+function hud(dt){$("hpbar").firstChild.style.width=P.hp+"%";$("blinkbar").firstChild.style.width=(P.blink*100)+"%";$("stambar").firstChild.style.width=(P.stam*100)+"%";
+ $("batbar").style.display=P.hasFlash?"block":"none";$("batbar").firstChild.style.width=(P.bat*100)+"%";
+ $("mutbar").style.display=P.mut>0?"block":"none";$("mutbar").firstChild.style.width=(P.mut/60*100)+"%";
+ $("lid").style.opacity=eyesShut()?1:Math.max(0,(0.12-P.blink)*4);if(P.lastHurt>0)P.lastHurt-=dt;$("hurt").style.opacity=Math.max(P.lastHurt*2,(100-P.hp)/180,P.pull012?.5:0);
+ const c=card();$("lvl").textContent=c>0?"LEVEL "+c:"NONE";
+ const fx=[];if(P.hasFlash)fx.push("Flashlight "+(P.flash?"on":"off")+" [F]");if(P.coffee>0)fx.push("Coffee");if(P.adren>0)fx.push("Adrenaline");if(P.courage>0)fx.push("Liquid courage");if(P.antimeme>0)fx.push("Anti-memetic");
+ if(P.ring)fx.push("SCP-714 worn");if(P.locket)fx.push("SCP-427 open");if(st.k914.intake)fx.push("Item in SCP-914");if(P.crouch)fx.push("Crouching · silent");$("fx").textContent=fx.join(" · ");
+ $("zone").textContent=inPocket(P.z)?"POCKET DIMENSION":inHCZ(P.x,P.z)?"SITE-19 · HEAVY CONTAINMENT":"SITE-19 · LIGHT CONTAINMENT";
+ const p=(st.director||st.db)?null:currentPrompt();$("prompt").style.display=p?"block":"none";if(p)$("prompt").textContent="[E] "+p[0];
+ if(msgT>0){msgT-=dt;if(msgT<=0)$("msg").style.opacity=0;}
+ $("funds").textContent="$"+Math.round(st.funds).toLocaleString();$("mtfbtn").disabled=st.mtf!=="idle"||st.funds<600;$("b79").disabled=s079.state!=="active"||st.funds<500;
+ $("fbst").textContent=s106.state==="contained"||s106.state==="dormant"?"SCP-106 in its cell":"SCP-106 loose · $300";
+ const o=JSON.stringify([st.phase,c,st.mtf,st.hczAt>=0]);if(o!==lastObj){lastObj=o;objectives();}}
+function frame(ts){requestAnimationFrame(frame);const raw=Math.min(.05,(ts-last)/1000||0);last=ts;if(!started)return;
+ const dt=st.over||st.db||st.pad?0:raw*(st.director?.3:1);if(dt>0)step(dt);hud(raw);
+ cam.position.set(P.x,P.eye+(Math.sin(st.t*9)*.02*(keys.KeyW?1:0)),P.z);cam.rotation.set(P.pitch,P.yaw,0,"YXZ");
+ pMark.position.set(P.x,WH+1.2,P.z);pMark.rotation.y=P.yaw;
+ if(st.director){scene.fog=null;const h=hemi.intensity;hemi.intensity=1.0;R.render(scene,ortho);hemi.intensity=h;scene.fog=FOG;}else R.render(scene,cam);}
+requestAnimationFrame(frame);
+function begin(){audio();$("start").style.display="none";started=true;objectives();renderSlots();lock();}
+$("go").onclick=begin;$("again").onclick=()=>location.reload();
 }
 </script>
 </body>
