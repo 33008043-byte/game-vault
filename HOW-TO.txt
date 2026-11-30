@@ -1,7 +1,7 @@
 GAME VAULT - HOW TO USE
 
 PLAY ON THIS COMPUTER
-  Open index.html (double-click it). All 19 games are in the "games" folder.
+  Open index.html (double-click it). All 20 games are in the "games" folder.
   SCP Unified is an early work-in-progress test.
   Some games need internet (they load 3D graphics and fonts online).
 
