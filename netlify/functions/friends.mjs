@@ -62,8 +62,10 @@ export default async (req) => {
     if (JSON.stringify(d).length > 20000) return json({ error: "too big" }, 413);
     if (r.key.startsWith("players/")) {
       const name = clean(d.name, 14) || "Wanderer", nameL = name.toLowerCase();
-      const v = { name, nameL, code: /^[a-z0-9]{5}$/.test(d.code) ? d.code : "", lv: clean(d.lv, 24), n: Math.max(0, Math.min(8, d.n | 0)), ts: Date.now() };
       const old = await store.get(r.key, { type: "json" });
+      // "since" = when this player took this username (the server decides, so nobody can jump the queue)
+      const since = old && old.nameL === nameL && typeof old.since === "number" ? old.since : Date.now();
+      const v = { name, nameL, since, code: /^[a-z0-9]{5}$/.test(d.code) ? d.code : "", lv: clean(d.lv, 24), n: Math.max(0, Math.min(8, d.n | 0)), ts: Date.now() };
       if (old && old.nameL !== nameL) await store.delete("name/" + encodeURIComponent(old.nameL) + "/" + id);
       if (!old || old.nameL !== nameL) await store.set("name/" + encodeURIComponent(nameL) + "/" + id, "1");
       await store.setJSON(r.key, v);
