@@ -2,20 +2,21 @@
 <html lang="en">
 <head>
 <script data-gv-room-shim>
-/* GV-ROOM-SHIM v3
+/* GV-ROOM-SHIM v4
    Online play outside claude.ai. Gives games the same "room" API they use on claude.ai
    (window.claude.use('room') -> room.presence(), room.peers(), room.join(name), room.leave())
    but connects players through PeerJS (free, no account needed).
    One player in each room quietly acts as the "hub" that passes everyone's state around.
    If the hub leaves, someone else takes over automatically.
-   v3: on the Game Vault site, Failrooms also gets 'user' and 'db' for its Friends list,
-   saved by the Netlify function /api/fr. No personal info: just a random id made on this
-   device and the username the player picks in the game. */
+   Backup: on the Game Vault site, players also swap state through /api/room (a Netlify
+   Function), so a match still works when player-to-player links are blocked.
+   Failrooms also gets 'user' and 'db' for its Friends list, saved by /api/fr. No personal
+   info: just a random id made on this device and the username picked in the game. */
 (function () {
   if (window.claude && typeof window.claude.use === 'function') return; // real claude.ai runtime is present
-  var SRC = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
+  var SRC = (location.protocol.indexOf('http') === 0 ? ['/lib/peerjs.min.js'] : []).concat(['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
              'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
-             'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'];
+             'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js']);
   var libP = null;
   function loadLib() {
     if (window.Peer) return Promise.resolve(true);
@@ -39,7 +40,8 @@
     for (var i = 0; i < str.length; i++) { var c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822507); }
     return ((h1 >>> 0).toString(16) + (h2 >>> 0).toString(16));
   }
-  function opts() { var o = { debug: 0 }, x = window.GV_PEER_OPTS; if (x) for (var k in x) o[k] = x[k]; return o; }
+  function opts() { var o = { debug: 0, config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }], sdpSemantics: 'unified-plan' } }, x = window.GV_PEER_OPTS; if (x) for (var k in x) o[k] = x[k]; return o; }
   function rid() { return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
   function Room(name) {
@@ -52,6 +54,7 @@
     this.clients = {};          // (hub only) conn.peer -> {conn, id}
     this.hubT = null; this.lostAt = 0; this.started = false; this.dirty = true;
     this.peerCbs = []; this.connCbs = []; this.st = 'connecting'; this.err = '';
+    this.rl = { on: location.protocol.indexOf('http') === 0, table: {}, at: 0, busy: false, fails: 0, ok: false, seen: 0 };
   }
   Room.prototype._start = function () {
     if (this.started || this.left) return; this.started = true;
@@ -124,8 +127,30 @@
     if (this.isHub) { this.dirty = true; return; }
     if (this.conn && this.conn.open) { try { this.conn.send({ t: 'p', id: this.id, p: this.mine }); } catch (e) {} }
   };
+  Room.prototype._relay = function (now) {   // backup route through the site's /api/room function
+    var R = this.rl, self = this; if (!R.on || R.busy >= 2) return;
+    if (R.seen && now - R.seen > 8000 && Object.keys(R.table).length) { R.table = {}; this._notifyPeers(); }
+    var direct = Object.keys(this.table).length, viaRelay = false;
+    for (var k in R.table) if (!(k in this.table)) { viaRelay = true; break; }
+    var gap = viaRelay ? 120 : (direct ? 3000 : 1000);   // fast only while someone is reachable just through the backup
+    if (R.fails > 3) gap = Math.max(gap, 4000);
+    if (now - R.at < gap || (R.busy && !viaRelay)) return;   // up to two requests at once while on the backup, so updates arrive more often
+    R.at = now; R.busy++; var q = R.q = (R.q || 0) + 1;
+    fetch('/api/room', { method: 'POST', headers: { 'content-type': 'application/json' }, cache: 'no-store',
+      body: JSON.stringify({ r: this.name, id: this.id, p: this.mine }) })
+      .then(function (r) { if (r.status === 404) R.on = false; return r.ok ? r.json() : null; })
+      .then(function (d) {
+        R.busy--; if (self.left) return;
+        if (d && q < (R.got || 0)) return;   // an older answer that arrived late
+        R.got = q;
+        if (!d || !d.peers || typeof d.peers !== 'object') { R.fails++; return; }
+        var t = {}; for (var k in d.peers) if (k !== self.id && d.peers[k] && typeof d.peers[k] === 'object') t[k] = d.peers[k];
+        R.fails = 0; R.ok = true; R.seen = Date.now(); R.table = t; self._notifyPeers();
+      }, function () { R.busy--; R.fails++; });
+  };
   Room.prototype._tick = function () {
     if (this.left) return;
+    this._relay(Date.now());
     // forget other players if we've been cut off from the hub for a while
     if (!this.isHub && this.lostAt && Date.now() - this.lostAt > 4000 && Object.keys(this.table).length) { this.table = {}; this._notifyPeers(); }
     var now = Date.now();
@@ -158,16 +183,18 @@
     this._start();
     var out = [{ peer: this.id, kind: 'viewer', sameTab: true, presence: this.mine }];
     for (var k in this.table) if (k !== this.id) out.push({ peer: k, kind: 'viewer', sameTab: false, presence: this.table[k] });
+    for (var j in this.rl.table) if (j !== this.id && !(j in this.table)) out.push({ peer: j, kind: 'viewer', sameTab: false, presence: this.rl.table[j] });
     return out;
   };
   // 'connecting' | 'online' | 'trouble'; err says why (e.g. 'network' = cannot reach the server, 'p2p-timeout' = players cannot link up)
-  Room.prototype.status = function () { return { state: this.st, error: this.err }; };
+  Room.prototype.status = function () { return { state: this.st === 'trouble' && this.rl.ok && this.rl.fails < 3 ? 'online' : this.st, error: this.err, direct: Object.keys(this.table).length > 0, backup: this.rl.ok && this.rl.fails < 3 }; };
   Room.prototype.onPeers = function (cb) { if (typeof cb === 'function') this.peerCbs.push(cb); this._start(); return function () {}; };
   Room.prototype.onConnection = function (cb) { if (typeof cb === 'function') this.connCbs.push(cb); return function () {}; };
   var rooms = [];
   Room.prototype.join = function (name) { var r = new Room(String(name)); rooms.push(r); r._start(); return Promise.resolve(r); };
-  Room.prototype.leave = function () { this.left = true; clearTimeout(this.hubT); this._closePeer(); return Promise.resolve(); };
-
+  Room.prototype.leave = function () {
+    if (!this.left && this.started && this.rl.on) { try { fetch('/api/room', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ r: this.name, id: this.id, leave: 1 }) }).catch(function () {}); } catch (e) {} }
+    this.left = true; clearTimeout(this.hubT); this._closePeer(); return Promise.resolve(); };
 
   /* ---- accounts for Failrooms friends (Game Vault site only) ---- */
   function account(what) {
