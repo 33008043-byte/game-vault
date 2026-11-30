@@ -4631,8 +4631,8 @@ function paintCrawl(g,ci,vz,ht,ng,dir,frame){
 }
 
 /* ---------- admin skin: Noodle ---------- */
-var ADMIN_ID='u_wewaPxb5cbD1JvYTpMHwkA',ADMIN_NAME='noodle';
-function isAdmin(){return FR&&FR.ok&&FR.id===ADMIN_ID&&String(me.name||'').toLowerCase()===ADMIN_NAME}
+var ADMIN_IDS=['u_wewaPxb5cbD1JvYTpMHwkA'],ADMIN_NAME='noodle';   // every account here may be Noodle
+function isAdmin(){return FR&&FR.ok&&ADMIN_IDS.indexOf(FR.id)>=0&&String(me.name||'').toLowerCase()===ADMIN_NAME}
 var NV='#0a0e22',NV2='#141a3a';
 function nSpark(g,x,y,w,h,n){var r=(x*7+y*13)|0;for(var i=0;i<n;i++){r=(r*1103515245+12345)&0x7fffffff;var px=x+(r%w);r=(r*1103515245+12345)&0x7fffffff;var py=y+(r%h);g.fillStyle=i%3===0?'#7a5cff':i%3===1?'#2f3dff':'#cfd8ff';g.fillRect(px,py,1,1)}}
 function nRunes(g,x,y,len,vert){g.fillStyle='#0b0b0b';for(var i=0;i<len;i+=3){if(vert){g.fillRect(x+1,y+i,1,2);if(i%6===0)g.fillRect(x,y+i+1,3,1)}else{g.fillRect(x+i,y+1,2,1)}}}
@@ -4996,11 +4996,11 @@ function nameNow(){return cleanName((nick.value||'').trim()||'Wanderer')}
 function nameBlocked(){var n=nameNow();if(FR.ok&&FR.chk.name.toLowerCase()===n.toLowerCase()&&!FR.chk.ok){$('nickmsg').textContent='"'+n+'" is already taken. Pick another username.';try{nick.focus()}catch(e){}return true}return false}
 async function frCheckName(name){
   if(!FR.ok)return true;var l=name.toLowerCase(),mine=(FR.good&&FR.good.toLowerCase()===l&&FR.since)?FR.since:Date.now();
-  if(l===ADMIN_NAME&&FR.id!==ADMIN_ID){FR.chk={name:name,ok:false,busy:false};$('nickmsg').textContent='"'+name+'" is already taken. Pick another username.';return false}
+  if(l===ADMIN_NAME&&ADMIN_IDS.indexOf(FR.id)<0){FR.chk={name:name,ok:false,busy:false};$('nickmsg').textContent='"'+name+'" is already taken. Pick another username.';return false}
   FR.chk={name:name,ok:true,busy:true};
   try{var rows=frRows(await frTimeout(FR.db.collection('players').where('nameL','==',l).limit(10).get())).filter(function(r){return r.id&&r.id!==FR.id});
     // whoever took the name first keeps it
-    var taken=rows.some(function(r){var sn=typeof r.v.since==='number'?r.v.since:0;return sn<=mine});
+    var taken=rows.some(function(r){if(l===ADMIN_NAME&&ADMIN_IDS.indexOf(r.id)>=0)return false;var sn=typeof r.v.since==='number'?r.v.since:0;return sn<=mine});
     if(nameNow().toLowerCase()!==l)return true;
     FR.chk={name:name,ok:!taken,busy:false};
     $('nickmsg').textContent=taken?'"'+name+'" is already taken. Pick another username.':'';
