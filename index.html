@@ -278,10 +278,13 @@ const looksLikeGame=s=>/<(html|body|canvas|script)[\s>]/i.test(s.slice(0,200000)
    Any game file that needs it gets it added automatically when it is updated or added here. */
 let shimSrc=null;
 async function withShim(html){
-  if(!/window\.claude/.test(html)||/GV-ROOM-SHIM/.test(html))return html;
+  if(!/window\.claude/.test(html)||/GV-ROOM-SHIM v3/.test(html))return html;
   try{if(shimSrc===null){const r=await fetch('room-shim.js',{cache:'no-store'});shimSrc=r.ok?await r.text():''}}catch(e){shimSrc=''}
   if(!shimSrc)return html;
   const tag='\n<script data-gv-room-shim>\n'+shimSrc.replace(/<\/script/gi,'<\\/script')+'<'+'/script>\n';
+  /* an older copy of the helper is swapped for the newest one */
+  const oldRe=/\n?<script data-gv-room-shim>[\s\S]*?<\/script>\n?/;
+  if(/GV-ROOM-SHIM/.test(html)&&oldRe.test(html))return html.replace(oldRe,()=>tag);
   const m=html.match(/<head[^>]*>/i);
   return m?html.slice(0,m.index+m[0].length)+tag+html.slice(m.index+m[0].length):tag+html;
 }

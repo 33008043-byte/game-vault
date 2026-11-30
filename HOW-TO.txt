@@ -70,3 +70,9 @@ HOMEPAGE SECTIONS
   (a small Netlify Function in netlify/functions/visits.mjs keeps the count).
   Anywhere else (like opening index.html on your computer) it shows the
   visits from that device only.
+
+FAILROOMS FRIENDS (on the Netlify site)
+  Open Failrooms, type your username, and friends can find you with ADD FRIEND.
+  No email or personal info is needed. Your friend list is saved for this
+  device and browser, so on a new device you add your friends again.
+  (netlify/functions/friends.mjs keeps the usernames and friend lists.)

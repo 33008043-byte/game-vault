@@ -2,12 +2,15 @@
 <html lang="en">
 <head>
 <script data-gv-room-shim>
-/* GV-ROOM-SHIM v2
+/* GV-ROOM-SHIM v3
    Online play outside claude.ai. Gives games the same "room" API they use on claude.ai
    (window.claude.use('room') -> room.presence(), room.peers(), room.join(name), room.leave())
    but connects players through PeerJS (free, no account needed).
    One player in each room quietly acts as the "hub" that passes everyone's state around.
-   If the hub leaves, someone else takes over automatically. */
+   If the hub leaves, someone else takes over automatically.
+   v3: on the Game Vault site, Failrooms also gets 'user' and 'db' for its Friends list,
+   saved by the Netlify function /api/fr. No personal info: just a random id made on this
+   device and the username the player picks in the game. */
 (function () {
   if (window.claude && typeof window.claude.use === 'function') return; // real claude.ai runtime is present
   var SRC = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
@@ -165,10 +168,56 @@
   Room.prototype.join = function (name) { var r = new Room(String(name)); rooms.push(r); r._start(); return Promise.resolve(r); };
   Room.prototype.leave = function () { this.left = true; clearTimeout(this.hubT); this._closePeer(); return Promise.resolve(); };
 
+
+  /* ---- accounts for Failrooms friends (Game Vault site only) ---- */
+  function account(what) {
+    if (!/^https?:$/.test(location.protocol) || !/failrooms/i.test(location.pathname)) return null;
+    var me;
+    try {
+      me = JSON.parse(localStorage.getItem('gv-account') || 'null');
+      if (!me || !/^[a-z0-9]{16,40}$/.test(me.id) || !/^[a-z0-9]{24,80}$/.test(me.key)) {
+        var r = function (n) { var a = new Uint8Array(n), o = ''; crypto.getRandomValues(a); for (var i = 0; i < n; i++) o += (a[i] % 36).toString(36); return o; };
+        me = { id: r(20), key: r(40) };
+        localStorage.setItem('gv-account', JSON.stringify(me));
+      }
+    } catch (e) { return null; }
+    function call(body) {
+      body.id = me.id; body.key = me.key;
+      return fetch('/api/fr', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (res) { if (!res.ok) throw new Error('fr ' + res.status); return res.json(); });
+    }
+    function snap(id, j) { var d = j && j.data; return { id: id, exists: !!(j && j.exists), data: function () { return d; } }; }
+    if (what === 'user') return { id: function () { return Promise.resolve(me.id); } };
+    return {
+      doc: function (path) {
+        path = String(path); var id = path.split('/').pop();
+        return {
+          id: id,
+          get: function () { return call({ op: 'get', path: path }).then(function (j) { return snap(id, j); }); },
+          set: function (data) { return call({ op: 'set', path: path, data: data }); }
+        };
+      },
+      collection: function (name) {
+        var q = { name: '' };
+        var api = {
+          where: function (field, op, val) { if (name === 'players' && field === 'nameL' && op === '==') q.name = String(val); return api; },
+          limit: function () { return api; },
+          get: function () {
+            if (name !== 'players' || !q.name) return Promise.resolve({ docs: [] });
+            return call({ op: 'find', name: q.name }).then(function (j) {
+              return { docs: (j.rows || []).map(function (row) { return { id: row.id, data: function () { return row.v; } }; }) };
+            });
+          }
+        };
+        return api;
+      }
+    };
+  }
   var main = null;
   window.claude = {
     gameVaultShim: true,
     use: function (what) {
+      if (what === 'user' || what === 'db') return Promise.resolve(account(what));
       if (what !== 'room') return Promise.resolve(null);
       return loadLib().then(function (ok) {
         if (!ok) return null;
