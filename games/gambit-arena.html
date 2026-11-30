@@ -10,9 +10,9 @@
    If the hub leaves, someone else takes over automatically. */
 (function () {
   if (window.claude && typeof window.claude.use === 'function') return; // real claude.ai runtime is present
-  var SRC = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
+  var SRC = (location.protocol.indexOf('http') === 0 ? ['/lib/peerjs.min.js'] : []).concat(['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
              'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
-             'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'];
+             'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js']);
   var libP = null;
   function loadLib() {
     if (window.Peer) return Promise.resolve(true);
@@ -1474,7 +1474,7 @@ function toMenu() {
 /* ================= online play ================= */
 function leaveRoom() {
   if (net.room) { try { const p = net.room.leave(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
-  Object.assign(net, { room: null, opp: null, oppPeer: null, started: false, req: null, sent: {}, full: false, waitSnap: false }); S.code = '';
+  Object.assign(net, { room: null, opp: null, oppPeer: null, started: false, req: null, sent: {}, full: false, waitSnap: false, troubleShown: false }); S.code = '';
 }
 function push(key, val) {
   const str = JSON.stringify(val); if (net.sent[key] === str) return; net.sent[key] = str;
@@ -1542,6 +1542,12 @@ function netTick(dt) {
       if (S.mode === 'duel' && A && c.did === S.did && (c.vd === 'w' || c.vd === 'b')) endDuel(c.vd === S.me ? A : B);
       if ((!net.started || c.seq !== S.seq) && S.mode !== 'after' && S.mode !== 'replay') applySnap(c);
     }
+  }
+  if (!net.started && !net.full && net.room && net.room.status) {   // tell the player when the connection is struggling instead of waiting silently
+    const st = net.room.status(), bad = st && st.state === 'trouble';
+    if (bad !== !!net.troubleShown) { net.troubleShown = bad;
+      lobbyText(bad ? 'Having trouble connecting. Keep this open, it keeps trying. If it never works, try a different wifi or a phone hotspot (some school wifi blocks online games).'
+        : (S.role === 'h' ? 'Give this code to your friend. They open this page, type it in and press Join. The match starts as soon as they arrive. You play White.' : 'Looking for the host of this match. You will play Black.')); }
   }
   if (net.started) $('netLine').textContent = 'Match ' + S.code.toUpperCase() + ' \u00B7 ' + (opp ? 'opponent connected' : 'opponent has left or lost connection');
   net.sendT -= dt; if (net.sendT > 0) return; net.sendT = .05;
@@ -1731,7 +1737,7 @@ $('copy').addEventListener('click', () => {
   catch (e) { $('copy').textContent = 'Select the code to copy it'; }
 });
 (function initOnline() {
-  const off = () => { $('onlineNote').textContent = 'Online play is not available in this view. Open the shared page while signed in to Claude.'; };
+  const off = () => { $('onlineNote').textContent = 'Online play could not load. Check your internet, then refresh the page.'; };
   try {
     if (!window.claude || typeof window.claude.use !== 'function') return off();
     Promise.resolve(window.claude.use('room')).then(r => {
@@ -1745,6 +1751,9 @@ $('fight').addEventListener('click', beginDuel);
 $('resume').addEventListener('click', () => { setPaused(false); lockMouse(); });
 
 resetBoard();
+// a hidden tab gets no animation frames, so keep online play ticking with a timer there
+// (otherwise a host who switches tabs to share the code never sees the friend arrive)
+setInterval(() => { if (!document.hidden || !net.room) return; const now = performance.now(); tick(Math.min(.05, (now - last) / 1000 || 0)); last = now; }, 100);
 window.__gambit = { S, net, rec, boxes, decorDefs, openRoom, toMenu, tick, render, startMatch, genMoves, setBoard, clickSquare, doMove, sqIdx, sqName, bd: () => bd, duel: () => ({ A, B }) };
 requestAnimationFrame(frame);
 })();
