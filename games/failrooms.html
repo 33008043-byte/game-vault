@@ -337,6 +337,12 @@ kbd{font:inherit;border:1px solid var(--dim);padding:0 5px}
 #lobby .lbt{color:var(--wallpaper);letter-spacing:2px}
 #lobby button{font-size:20px;padding:4px 14px}
 #lobby button[disabled]{opacity:.45;cursor:default}
+#friends{border:1px solid var(--dim);padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:rgba(0,0,0,.35)}#friends[hidden]{display:none}
+#friends .lbt{color:var(--wallpaper);letter-spacing:2px}#friends button{font-size:18px;padding:2px 12px}#friends button[disabled]{opacity:.45;cursor:default}
+#frq{width:11em}.frrow{display:flex;align-items:center;gap:8px;font-size:17px}.frrow span{flex:1}.frrow i{width:9px;height:9px;border-radius:50%;flex:none}
+.frrow i.on{background:#5ad06a}.frrow i.ing{background:#f3c84a;box-shadow:0 0 6px #f3c84a}.frrow i.off{background:#555}.frrow .frx{font-size:14px;padding:1px 7px;opacity:.7}
+#frlist{max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+#lobbyb{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:20;font-size:22px;padding:8px 20px;background:rgba(0,0,0,.75);color:var(--wallpaper);border:1px solid var(--wallpaper);cursor:pointer;letter-spacing:2px}#lobbyb[hidden]{display:none}
 #jcode{font:inherit;font-size:22px;width:7.5em;text-transform:uppercase;letter-spacing:4px;color:var(--tape);background:rgba(0,0,0,.5);border:1px solid var(--dim);padding:4px 8px;border-radius:0}
 #lglist{display:flex;flex-direction:column;gap:6px;max-height:210px;overflow-y:auto}
 #lglist .g{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px dashed var(--dim);padding-top:6px}
@@ -396,6 +402,7 @@ kbd{font:inherit;border:1px solid var(--dim);padding:0 5px}
 <button id="blkb" class="ghost" type="button">BLINK</button>
 <div id="cam"><span>NIGHT VISION ON</span></div>
 <div id="toast"></div>
+<button id="lobbyb" type="button" hidden>RETURN TO LOBBY</button>
 <div id="specbar" hidden><button id="specprev" class="ghost" type="button" aria-label="Watch previous player">◀</button><span id="specname"></span><button id="specnext" class="ghost" type="button" aria-label="Watch next player">▶</button><div class="dim" id="spechelp">Click or ← → to switch player</div></div>
 <div id="hint"></div>
 <div id="joy"><i></i></div>
@@ -430,6 +437,12 @@ kbd{font:inherit;border:1px solid var(--dim);padding:0 5px}
       <div class="row"><button id="hostb" type="button" disabled>HOST GAME</button><span class="dim">and share the code</span></div>
       <div class="row"><input id="jcode" type="text" maxlength="5" autocomplete="off" spellcheck="false" placeholder="CODE" aria-label="Game code"><button id="joinb" type="button" disabled>JOIN</button></div>
       <div id="lglist" class="dim"></div>
+    </div>
+    <div id="friends" hidden>
+      <span class="lbt">FRIENDS</span> <span id="frme" class="dim"></span>
+      <div class="row"><input id="frq" type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="USERNAME" aria-label="Friend's username"><button id="fradd" type="button">ADD FRIEND</button></div>
+      <div id="frmsg" class="dim"></div><div id="frres"></div>
+      <div id="frlist"></div>
     </div>
     <div class="row">
       <button id="shopb" type="button">SHOP</button>
@@ -4727,6 +4740,85 @@ $('jcode').addEventListener('keydown',function(e){e.stopPropagation();if(e.key==
   else lobbyMsg='Online play is not available right now. You can still play solo.';
   netLabel();setInterval(netLabel,1000);
 })();
+
+/* ---------- friends: add people by username, see who's online, join their game without a code ---------- */
+var FR={db:null,id:null,list:[],stat:{},doc:null,lastW:'',lastT:0,ok:false};
+function frEsc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function frMsg(t){var m=$('frmsg');if(m)m.textContent=t||''}
+function frRows(res){var a=res&&(res.docs||res);if(!a||!a.forEach)return [];var out=[];a.forEach(function(d){var v=d&&typeof d.data==='function'?d.data():d&&d.data||d;out.push({id:d.id||(v&&v.id)||'',v:v||{}})});return out}
+function frTimeout(p){return Promise.race([p,new Promise(function(_,rj){setTimeout(function(){rj(new Error('timeout'))},10000)})])}
+async function frConnect(){
+  try{
+    for(var i=0;i<24&&!(window.claude&&window.claude.use);i++)await new Promise(function(r){setTimeout(r,250)});
+    if(!(window.claude&&window.claude.use))return;
+    var db=await window.claude.use('db'),us=await window.claude.use('user');if(!db||!us)return;
+    var id=await us.id();if(!id)return;FR.db=db;FR.id=id;FR.ok=true;$('friends').hidden=false;
+    FR.doc=db.doc('data/users/'+id+'/friends');
+    var s=await frTimeout(FR.doc.get());var d=s&&s.exists?(typeof s.data==='function'?s.data():s.data):null;
+    if(d&&Array.isArray(d.list))FR.list=d.list.filter(function(f){return f&&typeof f.id==='string'}).slice(0,30).map(function(f){return {id:f.id.slice(0,80),name:cleanName(String(f.name||'?'))}});
+    frRender();frBeat(true);frPoll();setInterval(function(){frBeat(false)},15000);setInterval(frPoll,12000);
+  }catch(e){frMsg('Friends are not available right now.')}
+}
+function frBeat(force){   // tell everyone your username, and the game code you are in
+  if(!FR.ok)return;var name=cleanName((nick.value||'').trim()||me.name||'Wanderer');
+  var code=myGame&&room&&state==='play'?String(myGame.id):'';
+  var sig=name+'|'+code+'|'+(state==='play'?ltype:-1),now=Date.now();
+  if(!force&&sig===FR.lastW&&now-FR.lastT<45000)return;FR.lastW=sig;FR.lastT=now;
+  try{FR.db.doc('players/'+FR.id).set({name:name,nameL:name.toLowerCase(),code:code,lv:state==='play'?LNAME[ltype]:'',n:code?(inRound().length+1):0,ts:now}).catch(function(){})}catch(e){}
+  var me2=$('frme');if(me2)me2.textContent='Your username: '+name+'  #'+FR.id.slice(-4).toUpperCase();
+}
+function frSave(){if(FR.doc)try{FR.doc.set({list:FR.list}).catch(function(){})}catch(e){}}
+async function frPoll(){
+  if(!FR.ok||state!=='menu'||!FR.list.length)return;
+  await Promise.all(FR.list.map(async function(f){try{var s=await frTimeout(FR.db.doc('players/'+f.id).get());var v=s&&s.exists?(typeof s.data==='function'?s.data():s.data):null;FR.stat[f.id]=v||null;if(v&&v.name)f.name=cleanName(String(v.name))}catch(e){}}));
+  frRender();
+}
+async function frAdd(){
+  var q=cleanName(($('frq').value||'').trim()).toLowerCase();if(!q||!FR.ok){frMsg('Type a username.');return}
+  frMsg('Looking for '+q+'...');
+  try{var res=frRows(await frTimeout(FR.db.collection('players').where('nameL','==',q).limit(8).get())).filter(function(r){return r.id&&r.id!==FR.id});
+    var box=$('frres');box.textContent='';
+    if(!res.length){frMsg('Nobody called '+q+' has played yet. They need to open Failrooms once.');return}
+    frMsg(res.length>1?'More than one player has that name. Pick the right one by their tag.':'');
+    res.forEach(function(r){var row=document.createElement('div');row.className='frrow';var nm=document.createElement('span');nm.textContent=cleanName(String(r.v.name||q))+'  #'+r.id.slice(-4).toUpperCase();
+      var b=document.createElement('button');b.type='button';var have=FR.list.some(function(f){return f.id===r.id});b.textContent=have?'ADDED':'ADD';b.disabled=have||FR.list.length>=30;
+      b.addEventListener('click',function(){if(FR.list.some(function(f){return f.id===r.id}))return;FR.list.push({id:r.id,name:cleanName(String(r.v.name||q))});FR.stat[r.id]=r.v;frSave();frRender();b.textContent='ADDED';b.disabled=true;frMsg('Added. They show up in your list below.')});
+      row.appendChild(nm);row.appendChild(b);box.appendChild(row)});
+  }catch(e){frMsg('Could not search right now. Try again in a moment.')}
+}
+function frRender(){
+  var box=$('frlist');if(!box)return;box.textContent='';
+  if(!FR.list.length){var e=document.createElement('div');e.className='dim';e.textContent='No friends yet. Add someone by their username.';box.appendChild(e);return}
+  var now=Date.now();
+  FR.list.slice().sort(function(a,b){var sa=FR.stat[a.id],sb=FR.stat[b.id];return ((sb&&now-sb.ts<70000)?1:0)-((sa&&now-sa.ts<70000)?1:0)}).forEach(function(f){
+    var s=FR.stat[f.id],on=s&&typeof s.ts==='number'&&now-s.ts<70000,code=on&&typeof s.code==='string'&&/^[a-z0-9]{5}$/.test(s.code)?s.code:'';
+    var row=document.createElement('div');row.className='frrow';
+    var dot=document.createElement('i');dot.className=on?(code?'ing':'on'):'off';row.appendChild(dot);
+    var nm=document.createElement('span');nm.textContent=f.name+(on?(code?'  IN A GAME'+(s.lv?' ('+String(s.lv).slice(0,20)+')':'')+(s.n?' '+Math.min(4,s.n|0)+'/4':''):'  ONLINE'):'  OFFLINE');row.appendChild(nm);
+    if(code){var j=document.createElement('button');j.type='button';j.textContent='JOIN';j.disabled=!lobbyBase||joining||(s.n|0)>=4;
+      j.addEventListener('click',function(){$('jcode').value=code;joinGame()});row.appendChild(j)}
+    var x=document.createElement('button');x.type='button';x.className='frx';x.textContent='X';x.title='Remove friend';
+    x.addEventListener('click',function(){FR.list=FR.list.filter(function(q){return q.id!==f.id});frSave();frRender()});row.appendChild(x);
+    box.appendChild(row)});
+}
+$('fradd').addEventListener('click',frAdd);
+$('frq').addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Enter')frAdd()});
+nick.addEventListener('change',function(){frBeat(true)});
+frConnect();
+
+/* ---------- back to the lobby after you die ---------- */
+function toMenu(){
+  try{if(room&&room.leave)room.leave()}catch(e){}room=null;myGame=null;try{others.clear()}catch(e){}
+  try{if(document.exitPointerLock)document.exitPointerLock()}catch(e){}
+  state='menu';me.s=0;me.cam=false;me.hid=false;
+  $('menu').hidden=false;$('hud').classList.remove('on');$('end').hidden=true;$('cctv').hidden=true;$('lobbyb').hidden=true;
+  try{$('specbar').hidden=true;$('cam').style.display='none';if(PC.open)pcClose&&pcClose()}catch(e){}
+  try{if(G14.ui)G14.ui.style.display='none'}catch(e){}
+  pgs=[];gx=[];sw.on=false;tour.i=-1;lobbyMsg='';netLabel();
+  lobbyPlay();frBeat(true);frPoll();
+}
+$('lobbyb').addEventListener('click',function(e){e.stopPropagation();toMenu()});
+setInterval(function(){var b=$('lobbyb');if(b)b.hidden=!(state==='play'&&me.s===1)},300);
 })();
 </script>
 </body>

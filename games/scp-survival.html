@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Site-19: Survival</title>
+<title>Site-19: Breach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -26,6 +26,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 #pts small{display:block;font:600 12px "IBM Plex Sans",sans-serif;color:var(--dim)}
 #feed{top:16px;left:18px;font-size:13px;color:var(--dim);max-width:34vw}
 #feed div{margin:2px 0}
+#squad{top:240px;right:20px;font-size:13px;color:var(--ink);text-align:right}
+#score{top:50%;left:50%;transform:translate(-50%,-50%);background:#0b0f10e6;border:1px solid #ffffff26;border-radius:8px;padding:16px 20px;min-width:300px;display:none}
+#score h4{margin:0 0 10px;font:800 22px "Barlow Condensed",sans-serif;color:var(--yel)}
+#score .row{display:flex;justify-content:space-between;gap:24px;padding:4px 0;border-top:1px solid #ffffff14;font-weight:600}
+#score .row span:last-child{color:var(--dim);font-weight:400}
+#score p{margin:10px 0 0;font-size:12px;color:var(--dim)}
 #vit{bottom:20px;left:20px;width:min(300px,40vw);display:grid;gap:6px}
 .bar{height:8px;background:#ffffff1c;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;width:100%}
 #hp i{background:var(--red)}#st i{background:#6fb0c8}#bl i{background:#f4f4ef}#ar i{background:var(--blu)}
@@ -69,6 +75,8 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 <div class="hud" id="pts">500<small>POINTS</small></div>
 <canvas class="hud" id="map" width="176" height="136"></canvas>
 <div class="hud" id="feed"></div>
+<div class="hud" id="squad"></div>
+<div class="hud" id="score"></div>
 <div class="hud" id="msg"></div>
 <div class="hud" id="prompt"></div>
 <div class="hud" id="vit">
@@ -79,14 +87,15 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 </div>
 <div class="hud" id="wpn"><b id="ammo">12 / 72</b><span id="wname">Pistol</span></div>
 <div class="screen" id="start"><div class="card">
-  <h1>SITE-19 <b>SURVIVAL</b></h1>
-  <p class="tg">The first floor of Site-19 has been sealed with you inside. Every round the Foundation lets something else out. Survive the timer, clear what can be killed, spend your points between rounds, and see how deep you get.</p>
+  <h1>SITE-19 <b>BREACH</b></h1>
+  <p class="tg">Join the lobby at the arrival dock and wait for your squad. When the match starts the gates open, and two Keter-class SCPs are already out of their cells. They hunt you, your squad and every staff member left on the floor. Survive each breach until MTF recontains it, and the squad loses when every player is down.</p>
   <div class="cols">
-    <div><h4>Controls</h4><p><b>WASD</b>Move</p><p><b>Mouse</b>Look · <b>Click</b> fire</p><p><b>Shift</b>Sprint</p><p><b>R</b>Reload · <b>V</b> knife</p><p><b>1 2 3</b>Switch weapon</p><p><b>E</b>Buy / use</p><p><b>Space</b>Blink · <b>F</b> flashlight</p></div>
-    <div><h4>Rounds</h4><p>1–2: SCP-049-2 swarms</p><p>3: SCP-173 · don't blink</p><p>4: SCP-939 · hunts by sound</p><p>5: SCP-096 · don't look</p><p>6: SCP-106 · through walls</p><p>8: SCP-049 + blackout</p><p>10: SCP-682 · run</p></div>
-    <div><h4>Stations</h4><p>Armory · guns, ammo, armor</p><p>SCP-914 · refine your gun</p><p>Breakroom · SCP-294 drinks</p><p>Medical · SCP-500 revive</p><p>Security · pSRA, cloth bag</p><p>Generator · restore power</p></div>
+    <div><h4>Controls</h4><p><b>WASD</b>Move</p><p><b>Mouse</b>Look · <b>Click</b> fire</p><p><b>Shift</b>Sprint (939 hears it)</p><p><b>R</b>Reload · <b>V</b> knife</p><p><b>1 2 3</b>Switch weapon</p><p><b>E</b>Buy · <b>G</b> pSRA</p><p><b>Tab</b>Players · <b>Enter</b> ready</p></div>
+    <div><h4>Keter-class hunters</h4><p>SCP-682 · can't be killed, bullets slow it</p><p>SCP-106 · walks through walls, pin it with a pSRA</p><p>SCP-939 · blind, hunts by sound</p><p>SCP-457 · fire, leaves burning ground</p></div>
+    <div><h4>How it plays</h4><p>2 Keters loose each round</p><p>Staff on the floor get attacked too</p><p>Die and you spectate, then respawn next round</p><p>Kill both killable SCPs to end a breach early</p><p>Spend points between breaches</p></div>
   </div>
-  <button id="go">Enter the floor</button>
+  <button id="go">Join lobby</button>
+  <p class="note">Your squadmates are AI players in this browser version.</p>
   <p class="note" id="best"></p>
 </div></div>
 <div class="screen" id="over"><div class="card">
@@ -312,9 +321,24 @@ const MODELS={
   for(const[a,c]of[[-.9,-.9],[.9,-.9],[-.9,1.2],[.9,1.2]]){const lg=new THREE.Group();lg.position.set(a,1.2,c);g.add(lg);box(.35,.7,.35,mat.reptile,0,-.35,0,lg);box(.3,.6,.3,mat.reptile,0,-.95,.15,lg);legs.push(lg);}return{g,legs};}};
 const s372=new THREE.Group();{const mm=B({color:0x050505});box(.18,1.0,.18,mm,0,1.3,0,s372);box(.9,.04,.3,mm,0,1.5,0,s372);ball(.12,mm,0,1.9,0,s372);}s372.visible=false;scene.add(s372);
 
+// ================= EXTRA MODEL: SCP-457 (Keter, the burning man) =================
+const mFire=B({color:0xff7a1a}),mFireY=B({color:0xffd04a}),mEmber=B({color:0x3a1206});
+MODELS.s457=function(){const h=humanoid({shirt:mFire,pants:mFire,skin:mFireY,hands:mFireY,boots:mEmber,h:2.1,thin:true});h.flames=[];
+ for(let i=0;i<9;i++){const f=new THREE.Mesh(new THREE.ConeGeometry(.12+Math.random()*.08,.5+Math.random()*.4,6),i%2?mFire:mFireY);f.position.set((Math.random()-.5)*.4,1.1+Math.random()*.9,(Math.random()-.5)*.25);h.body.add(f);h.flames.push(f);}
+ const l=new THREE.PointLight(0xff6a1a,2.2,11,2);l.position.y=1.4;h.g.add(l);h.light=l;return h;};
+
+// ================= LOBBY GATES (arrival dock is the lobby) =================
+const GATES=[{t:[[21,29],[22,29]],x:88,z:118,w:8,d:.3},{t:[[15,30],[15,31]],x:62,z:124,w:.3,d:8},{t:[[30,31]],x:122,z:126,w:.3,d:4}];
+const mGate=M({map:stripeT,roughness:.6,metalness:.3});
+for(const g of GATES){g.t.forEach(([x,y])=>G[y][x]=2);g.m=new THREE.Mesh(new THREE.BoxGeometry(g.w,WH,g.d),mGate);g.m.position.set(g.x,WH/2,g.z);scene.add(g.m);}
+sign("ARRIVAL LOBBY","Waiting for players · Enter = ready",76,120.08,0,"#1b2a33","#e6b622",2.7);
+sign("BREACH PROTOCOL","2 Keter-class SCPs will be loose",104,120.08,0,"#2a1515","#ff5a4a",2.7);
+let gatesOpen=false,gateLift=0;
+function openGates(){gatesOpen=true;for(const g of GATES)g.t.forEach(([x,y])=>G[y][x]=0);}
+
 // ================= PLAYER + WEAPONS =================
-const A=roomW("atrium");
-const P={x:A.cx,z:A.cz+4,yaw:0,pitch:0,eye:1.65,hp:100,maxhp:100,armor:0,stam:1,speed:0,blink:1,closed:0,flash:false,lastHurt:0,revive:false,adren:0,bag:false,psra:0,slot:0,knifeCd:0,bob:0};
+const D=roomW("dock");
+const P={x:72,z:126,yaw:-Math.PI/2,pitch:0,eye:1.65,hp:100,maxhp:100,armor:0,stam:1,speed:0,blink:1,closed:0,flash:false,lastHurt:0,revive:false,adren:0,psra:0,slot:0,knifeCd:0,bob:0,dead:false,burn:0,name:"You"};
 const WEAPONS={pistol:{name:"M1911 Pistol",dmg:1,mag:12,rate:.22,spread:.012,pellets:1,reloadT:1.3,auto:false,res:72,max:96},
  shotgun:{name:"SPAS-12 Shotgun",dmg:.7,mag:6,rate:.85,spread:.09,pellets:7,reloadT:2.2,auto:false,res:30,max:48},
  rifle:{name:"P90 Rifle",dmg:1,mag:40,rate:.085,spread:.03,pellets:1,reloadT:2.0,auto:true,res:200,max:280}};
@@ -331,196 +355,237 @@ buildGun();
 // ================= AUDIO =================
 let AC=null;function audio(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
 function tone(f,d,type,v){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type||"sine";o.frequency.value=f;g.gain.value=v||.08;g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d);}
-function noise(freq,dur,vol){if(!AC)return;const n=AC.sampleRate*dur|0,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=b;f.type="bandpass";f.frequency.value=freq;f.Q.value=1.4;g.gain.value=vol;s.connect(f).connect(g).connect(AC.destination);s.start();}
+function noise(freq,dur,vol){if(!AC||vol<.01)return;const n=AC.sampleRate*dur|0,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=b;f.type="bandpass";f.frequency.value=freq;f.Q.value=1.4;g.gain.value=vol;s.connect(f).connect(g).connect(AC.destination);s.start();}
+const atDist=(x,z,v)=>v*Math.max(0,1-Math.hypot(x-P.x,z-P.z)/40);
 
-// ================= GAME STATE =================
-const st={t:0,round:0,phase:"intro",phaseT:4,roundT:0,points:500,earned:0,kills:0,power:true,over:false,started:false,noise:{x:0,z:0,r:0},toSpawn:0,spawnCd:0,specials:[],feed:[],flowT:0,blackout:false};
-const ents=[];
+// ================= STATE =================
+const st={t:0,round:0,phase:"lobby",phaseT:22,roundT:0,points:500,earned:0,kills:0,power:true,over:false,started:false,noise:{x:0,z:0,r:0},feed:[],flowT:0,blackout:false,psraT:0,spect:0,scoreOpen:false};
+const ents=[],humans=[],fires=[];
 let msgT=0;function msg(t,d){$("msg").textContent=t;$("msg").style.opacity=1;msgT=d||3;}
-function feed(t){st.feed.unshift(t);st.feed=st.feed.slice(0,5);$("feed").innerHTML=st.feed.map(()=>"<div></div>").join("");[...$("feed").children].forEach((d,i)=>d.textContent=st.feed[i]);}
+function feed(t){st.feed.unshift(t);st.feed=st.feed.slice(0,6);$("feed").innerHTML=st.feed.map(()=>"<div></div>").join("");[...$("feed").children].forEach((d,i)=>d.textContent=st.feed[i]);}
 function addPts(n,why){st.points+=n;if(n>0)st.earned+=n;if(why)feed("+"+n+" "+why);}
-function hurt(n,cause){if(st.over)return;if(P.armor>0){const a=Math.min(P.armor,n*.6);P.armor-=a;n-=a;}P.hp-=n;P.lastHurt=.45;tone(90,.15,"sawtooth",.08);
- if(P.hp<=0){if(P.revive){P.revive=false;P.hp=P.maxhp*.6;msg("SCP-500 kicked in. You're back up.",3);feed("Revived by SCP-500");tone(660,.4,"sine",.08);return;}gameOver(cause);}}
-const SPAWNS=["offices","server","armory","security","labs","cells","generator","archives","dclass","medical","breakroom","warehouse","dock","scp914"];
-function spawnPoint(minD){const c=SPAWNS.map(k=>roomW(k)).filter(r=>Math.hypot(r.cx-P.x,r.cz-P.z)>(minD||26));const r=c.length?c[(Math.random()*c.length)|0]:roomW("warehouse");
- for(let i=0;i<20;i++){const x=r.x0+2+Math.random()*(r.x1-r.x0-4),z=r.z0+2+Math.random()*(r.z1-r.z0-4);if(!blocked(x,z,.4,true))return[x,z];}return[r.cx,r.cz];}
 
-// ================= ENTITIES =================
-function makeEnt(type,x,z,extra){const e=Object.assign({type,x,z,yaw:0,speed:0,stun:0,hitCd:0,hp:1,state:"hunt",t:0},extra||{});
- const mm=type==="zombie"?MODELS.zombie():type==="173"?MODELS.s173():type==="096"?MODELS.s096():type==="106"?MODELS.s106():type==="049"?MODELS.s049():type==="939"?MODELS.s939():MODELS.s682();
- e.m=mm;e.g=mm.g;e.g.position.set(x,0,z);scene.add(e.g);ents.push(e);return e;}
-function removeEnt(e){scene.remove(e.g);const i=ents.indexOf(e);if(i>=0)ents.splice(i,1);}
-const SCALE=()=>1+Math.max(0,st.round-1)*.12;
-function spawnZombie(){const[x,z]=spawnPoint(22);return makeEnt("zombie",x,z,{hp:Math.round(3*SCALE()+st.round*.4),spd:Math.min(3.4,1.7+st.round*.09),dmg:12+st.round*1.5,pts:60});}
-function spawnSpecial(type){const[x,z]=spawnPoint(30);
- if(type==="939")return makeEnt("939",x,z,{hp:Math.round(14*SCALE()),spd:4.4,pts:400,goal:null,hunt:0,voice:8});
- if(type==="173")return makeEnt("173",x,z,{hp:1e9,pts:0});
- if(type==="096")return makeEnt("096",x,z,{hp:1e9,state:"docile",face:0,goal:null,sob:0});
- if(type==="106")return makeEnt("106",x,z,{hp:1e9,rise:0,trail:[],tt:0});
- if(type==="049")return makeEnt("049",x,z,{hp:Math.round(18*SCALE()),spd:2.4,pts:600});
- if(type==="682")return makeEnt("682",x,z,{hp:1e9,spd:4.0});}
-function moveFlow(e,spd,dt,r){const[tx,ty]=tl(e.x,e.z),[px,py]=tl(P.x,P.z);let nx=P.x,nz=P.z;if(tx!==px||ty!==py){const s=flowStep(e.x,e.z);if(s){nx=s[0];nz=s[1];}}
- // separation from other walkers
- let sx=0,sz=0;for(const o of ents)if(o!==e&&(o.type==="zombie"||o.type===e.type)){const dx=e.x-o.x,dz=e.z-o.z,d=Math.hypot(dx,dz);if(d<.9&&d>0){sx+=dx/d*(.9-d);sz+=dz/d*(.9-d);}}
- const dx=nx-e.x+sx*2,dz=nz-e.z+sz*2,dl=Math.hypot(dx,dz);if(dl<.01)return 0;const s=Math.min(dl,spd*dt),mx=e.x+dx/dl*s,mz=e.z+dz/dl*s,ox=e.x,oz=e.z;
- if(!blocked(mx,mz,r||.3,false)){e.x=mx;e.z=mz;}else if(!blocked(mx,e.z,r||.3,false))e.x=mx;else if(!blocked(e.x,mz,r||.3,false))e.z=mz;
- e.yaw=Math.atan2(P.x-e.x,P.z-e.z);return Math.hypot(e.x-ox,e.z-oz)/Math.max(dt,1e-4);}
-function moveTo(e,gx,gz,spd,dt,r){const dx=gx-e.x,dz=gz-e.z,dl=Math.hypot(dx,dz);if(dl<.05)return 0;const s=Math.min(dl,spd*dt),mx=e.x+dx/dl*s,mz=e.z+dz/dl*s,ox=e.x,oz=e.z;
- if(!blocked(mx,mz,r||.3,false)){e.x=mx;e.z=mz;}else if(!blocked(mx,e.z,r||.3,false))e.x=mx;else if(!blocked(e.x,mz,r||.3,false))e.z=mz;else return -1;e.yaw=Math.atan2(dx,dz);return Math.hypot(e.x-ox,e.z-oz)/Math.max(dt,1e-4);}
-const dP=e=>Math.hypot(P.x-e.x,P.z-e.z);
-const v3=new THREE.Vector3();
-function inView(x,y,z){v3.set(x,y,z).project(cam);return v3.z<1&&Math.abs(v3.x)<1.02&&Math.abs(v3.y)<1.02;}
-const lit=d=>st.power||(P.flash&&d<22)||d<2.5;
-function playerSees(x,z,hs){if(P.closed>0)return false;const d=Math.hypot(x-P.x,z-P.z);if(!lit(d)||!los(P.x,P.z,x,z))return false;for(const h of hs)if(inView(x,h,z))return true;return false;}
-function randFloor(){for(let i=0;i<50;i++){const x=(Math.random()*W)|0,y=(Math.random()*H)|0;if(G[y][x]===0)return[ctr(x),ctr(y)];}return[A.cx,A.cz];}
-function updEnt(e,dt){e.t+=dt;if(e.stun>0){e.stun-=dt;if(e.m.legL)animate(e.m,0,st.t);e.g.position.set(e.x,0,e.z);return;}const d=dP(e);
- switch(e.type){
-  case "zombie":{e.speed=moveFlow(e,e.spd,dt,.3);e.hitCd-=dt;if(d<1.15&&e.hitCd<=0){e.hitCd=1.1;hurt(e.dmg,"zombie");noise(300,.2,.3);}animate(e.m,e.speed,st.t);break;}
-  case "939":{const n=st.noise;if(n.r>0&&Math.hypot(n.x-e.x,n.z-e.z)<n.r){e.hunt=4;}e.hunt-=dt;
-   if(e.hunt>0)e.speed=moveFlow(e,e.spd,dt,.45);else{if(!e.goal||Math.hypot(e.goal[0]-e.x,e.goal[1]-e.z)<1){e.goal=randFloor();}e.speed=Math.max(0,moveTo(e,e.goal[0],e.goal[1],1.6,dt,.45));if(e.speed===0)e.goal=null;}
-   e.m.legs.forEach((lg,i)=>lg.rotation.x=Math.sin(st.t*10+i*1.6)*.5*Math.min(1,e.speed/3));e.hitCd-=dt;if(d<1.3&&e.hitCd<=0){e.hitCd=1;hurt(30,"939");}
-   e.voice-=dt;if(e.voice<=0){e.voice=14+Math.random()*10;if(d<30)msg(["\"Help… I'm hurt, over here…\"","\"Is anyone there? Please…\"","\"It's safe, come out…\""][(Math.random()*3)|0],2.5);}break;}
-  case "173":{const seen=playerSees(e.x,e.z,[1.95,1.0,.25]);if(seen){e.moving=false;break;}if(!e.moving){e.moving=true;noise(380,.45,.55);}moveFlow(e,11,dt,.3);if(d<1.05){hurt(999,"173");}break;}
-  case "096":{e.sob-=dt;if(e.state==="docile"){if(d<16&&e.sob<=0){e.sob=1.6;tone(300+Math.random()*60,.5,"triangle",.01+(16-d)*.002);}
-    if(!e.goal||Math.hypot(e.goal[0]-e.x,e.goal[1]-e.z)<1)e.goal=randFloor();const sp=moveTo(e,e.goal[0],e.goal[1],.8,dt,.3);if(sp<=0)e.goal=null;animate(e.m,Math.max(0,sp),st.t);
-    if(e.bagged)break;const hp=e.m.head.getWorldPosition(new THREE.Vector3());let see=false;
-    if(P.closed<=0&&lit(d)&&los(P.x,P.z,hp.x,hp.z)&&inView(hp.x,hp.y,hp.z)){const fx=-Math.sin(P.yaw)*Math.cos(P.pitch),fy=Math.sin(P.pitch),fz=-Math.cos(P.yaw)*Math.cos(P.pitch);const tx=hp.x-P.x,ty=hp.y-P.eye,tz=hp.z-P.z,l=Math.hypot(tx,ty,tz);see=(fx*tx+fy*ty+fz*tz)/l>.93;}
-    e.face=see?e.face+dt:0;if(e.face>.15){e.state="distressed";e.t=0;msg("YOU SAW ITS FACE",3);noise(900,2.5,.5);e.m.armL.rotation.x=e.m.armR.rotation.x=-2.6;}}
-   else if(e.state==="distressed"){e.g.position.y=Math.random()*.03;if(e.t>5){e.state="enraged";e.t=0;e.m.armL.rotation.x=e.m.armR.rotation.x=0;msg("SCP-096 IS COMING",2.5);}}
-   else if(e.state==="enraged"){const sp=moveFlow(e,8.5,dt,.3);animate(e.m,sp,st.t);if(d<1.2){hurt(75,"096");e.state="docile";e.face=0;msg("SCP-096 got you · it calms down",2.5);}if(e.t>30){e.state="docile";e.face=0;}}break;}
-  case "106":{const inF=st.psraT>0&&Math.hypot(st.psraX-e.x,st.psraZ-e.z)<9;if(inF){e.g.position.set(e.x,0,e.z);animate(e.m,0,st.t);return;}
-   e.rise=Math.min(1,e.rise+dt*.5);const dx=P.x-e.x,dz=P.z-e.z;if(e.rise>=1&&d>0){e.x+=dx/d*1.6*dt;e.z+=dz/d*1.6*dt;}e.yaw=Math.atan2(dx,dz);animate(e.m,e.rise>=1?1.6:0,st.t);
-   e.g.position.set(e.x,(e.rise-1)*2,e.z);e.g.rotation.y=e.yaw;e.tt-=dt;if(e.tt<=0){e.tt=1.1;const o=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),mBloodD);o.material=mTar;o.rotation.x=-Math.PI/2;o.position.set(e.x,.014,e.z);scene.add(o);e.trail.push(o);if(e.trail.length>40)scene.remove(e.trail.shift());}
-   if(d<.9&&e.rise>=1){hurt(35,"106");const[x,z]=randFloor();P.x=x;P.z=z;msg("SCP-106 dragged you through the floor · you come out somewhere else",3.5);noise(200,1,.5);const a=Math.random()*6.28;e.x=P.x+Math.sin(a)*14;e.z=P.z+Math.cos(a)*14;e.rise=0;}return;}
-  case "049":{e.speed=moveFlow(e,e.spd,dt,.35);e.hitCd-=dt;if(d<1.1&&e.hitCd<=0){e.hitCd=1.5;hurt(60,"049");msg("\"You are not well.\"",2);}break;}
-  case "682":{e.speed=moveFlow(e,e.spd,dt,.8);e.m.legs.forEach((lg,i)=>lg.rotation.x=Math.sin(st.t*7+i*1.6)*.5);e.hitCd-=dt;if(d<2.6&&e.hitCd<=0){e.hitCd=1.4;hurt(55,"682");noise(120,.5,.6);}break;}}
- e.g.position.set(e.x,e.g.position.y>0&&e.type!=="096"?0:e.g.position.y,e.z);if(e.type!=="096"||e.state!=="distressed")e.g.position.y=0;e.g.rotation.y=e.yaw;}
+// ================= PATHING =================
+function bfsField(field,px,pz){field.fill(-1);const[sx,sy]=tl(px,pz);if(solidT(sx,sy))return;const q=[sy*W+sx];field[q[0]]=0;let qi=0;
+ while(qi<q.length){const k=q[qi++],x=k%W,y=(k/W)|0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+a,ny=y+b;if(solidT(nx,ny))continue;const nk=ny*W+nx;if(field[nk]<0){field[nk]=field[k]+1;q.push(nk);}}}}
+function fieldStep(field,x,z){const[tx,ty]=tl(x,z),d=field[ty*W+tx];if(d<=0)return null;let best=null,bd=d;
+ for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=tx+a,ny=ty+b;if(solidT(nx,ny))continue;const v=field[ny*W+nx];if(v>=0&&v<bd){bd=v;best=[ctr(nx),ctr(ny)];}}return best;}
+function pathTo(x0,z0,x1,z1){const[a,b]=tl(x0,z0),[c,d]=tl(x1,z1);if(solidT(c,d)||solidT(a,b))return[];const s=b*W+a,g=d*W+c,prev=new Int32Array(W*H).fill(-2);prev[s]=-1;const q=[s];let qi=0;
+ while(qi<q.length){const k=q[qi++];if(k===g)break;const x=k%W,y=(k/W)|0;for(const[u,v]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+u,ny=y+v;if(solidT(nx,ny))continue;const nk=ny*W+nx;if(prev[nk]===-2){prev[nk]=k;q.push(nk);}}}
+ if(prev[g]===-2)return[];const out=[];for(let k=g;k!==s&&k>=0;k=prev[k])out.push([ctr(k%W),ctr((k/W)|0)]);out.reverse();if(out.length)out[out.length-1]=[x1,z1];return out;}
+function wallMove(o,gx,gz,spd,dt,r){const dx=gx-o.x,dz=gz-o.z,dl=Math.hypot(dx,dz);if(dl<.05)return 0;const s=Math.min(dl,spd*dt),mx=o.x+dx/dl*s,mz=o.z+dz/dl*s,ox=o.x,oz=o.z;
+ if(!blocked(mx,mz,r,false)){o.x=mx;o.z=mz;}else if(!blocked(mx,o.z,r,false))o.x=mx;else if(!blocked(o.x,mz,r,false))o.z=mz;else return -1;o.yaw=Math.atan2(dx,dz);return Math.hypot(o.x-ox,o.z-oz)/Math.max(dt,1e-4);}
+const FLOOR_ROOMS=["offices","server","scp914","armory","security","labs","cells","atrium","generator","archives","dclass","medical","breakroom","warehouse"];
+function roomPoint(k){const r=roomW(k||FLOOR_ROOMS[(Math.random()*FLOOR_ROOMS.length)|0]);for(let i=0;i<25;i++){const x=r.x0+1.5+Math.random()*(r.x1-r.x0-3),z=r.z0+1.5+Math.random()*(r.z1-r.z0-3);if(!blocked(x,z,.45,true))return[x,z];}return[r.cx,r.cz];}
+function lobbyPoint(){for(let i=0;i<40;i++){const x=D.x0+2+Math.random()*(D.x1-D.x0-4),z=D.z0+1.5+Math.random()*(D.z1-D.z0-3);if(!blocked(x,z,.5,true))return[x,z];}return[P.x,P.z];}
+
+// ================= HUMANS: other players (AI) and facility staff =================
+function nameTag(text,col){const t=tex(256,64,(g,w,h)=>{g.font="700 34px 'IBM Plex Sans',Arial,sans-serif";g.textAlign="center";g.textBaseline="middle";g.lineWidth=6;g.strokeStyle="rgba(0,0,0,.85)";g.strokeText(text,w/2,h/2);g.fillStyle=col;g.fillText(text,w/2,h/2);});
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false}));s.scale.set(1.7,.42,1);s.position.y=2.25;return s;}
+const BOT_NAMES=[["Rook","#5fc8ff"],["Nyx_19","#c08aff"],["Vasquez","#7fe08a"],["Hollow","#ffb35f"],["Kade","#ff7ab0"]];
+const STAFF=[["sci",6],["dclass",5],["guard",3]];
+const SCI_NAMES=["Dr. Gears","Dr. Clef","Dr. Bright","Dr. Rights","Dr. Light","Dr. King","Dr. Kondraki","Dr. Iceberg","Dr. Glass","Dr. Mann"];
+function makeHuman(kind,role,name,x,z,col){let look;
+ if(role==="sci")look={shirt:mat.white,pants:mat.dark,coat:mat.white};else if(role==="dclass")look={shirt:mat.orange,pants:mat.orange};
+ else if(role==="guard")look={shirt:mat.guard,pants:mat.guard,boots:mat.black};else look={shirt:mat.steelD,pants:mat.guard,boots:mat.black,hands:mat.black};
+ const m=humanoid(look);if(kind==="bot"||role==="guard"){box(.26,.08,.04,kind==="bot"?B({color:new THREE.Color(col)}):mat.visor,0,.02,.12,m.head);box(.07,.08,.45,mat.black,0,-.3,.12,m.armR).rotation.x=0;}
+ if(kind==="bot")m.g.add(nameTag(name,col));
+ const h={kind,role,name,col,x,z,yaw:Math.random()*6,hp:kind==="bot"?100:role==="guard"?70:40,alive:true,m,path:[],state:"calm",think:Math.random(),gunCd:0,flee:0,kills:0,noiseT:0,burn:0};
+ m.g.position.set(x,0,z);scene.add(m.g);humans.push(h);return h;}
+const bots=()=>humans.filter(h=>h.kind==="bot");
+const staff=()=>humans.filter(h=>h.kind==="npc"&&h.alive);
+function spawnStaff(n,atDock){let k=0;for(const[role,c]of STAFF)for(let i=0;i<c&&k<n;i++,k++){const[x,z]=atDock?lobbyPoint():roomPoint();const nm=role==="sci"?SCI_NAMES[(Math.random()*SCI_NAMES.length)|0]:role==="dclass"?"D-"+(1000+(Math.random()*8999|0)):"Guard";makeHuman("npc",role,nm,x,z);}}
+function killHuman(h,by){if(!h.alive)return;h.alive=false;h.hp=0;
+ if(by==="106"){scene.remove(h.m.g);}else{h.m.g.rotation.z=Math.PI/2;h.m.g.position.y=.25;decal(mBloodD,2.2,h.x,h.z,Math.random()*6);}
+ const who=h.kind==="bot"?h.name:(h.role==="dclass"?h.name:h.role==="guard"?"A guard":h.name);
+ feed(who+(by==="106"?" was dragged into the pocket dimension":by==="457"?" burned to death (SCP-457)":" was killed by SCP-"+by));if(h.kind==="npc"&&h.role!=="guard"&&Math.random()<.5)noise(700,.4,atDist(h.x,h.z,.25));}
+function hurtHuman(h,n,by){if(!h.alive)return;h.hp-=n;h.flee=Math.max(h.flee,3);if(h.hp<=0)killHuman(h,by);}
+function nearestSCP(h){let best=null,bd=1e9;for(const e of ents){const d=Math.hypot(e.x-h.x,e.z-h.z);if(d<bd){bd=d;best=e;}}return[best,bd];}
+function fleeFrom(h,e){let best=null,bd=-1;for(let i=0;i<7;i++){const p=roomPoint();const d=Math.hypot(p[0]-e.x,p[1]-e.z)-Math.hypot(p[0]-h.x,p[1]-h.z)*.3;if(d>bd){bd=d;best=p;}}h.path=pathTo(h.x,h.z,best[0],best[1]);h.state="flee";}
+function updHuman(h,dt){if(!h.alive)return;h.think-=dt;h.gunCd-=dt;h.flee-=dt;h.noiseT-=dt;
+ if(h.burn>0){h.burn-=dt;hurtHuman(h,12*dt,"457");if(!h.alive)return;}
+ const armed=h.kind==="bot"||h.role==="guard";const[e,d]=nearestSCP(h);const sees=e&&d<24&&(e.type==="106"||los(h.x,h.z,e.x,e.z))&&(st.power||d<10);
+ // armed humans shoot what they can see
+ if(armed&&sees&&d>2.2&&h.gunCd<=0&&st.phase==="round"){h.gunCd=h.kind==="bot"?.35:.6;h.noiseT=1.5;h.yaw=Math.atan2(e.x-h.x,e.z-h.z);noise(1800,.08,atDist(h.x,h.z,.22));if(Math.random()<.7)damage(e,h.kind==="bot"?.6:.4,h);}
+ const panic=sees&&(armed?d<7:d<16);
+ if(panic&&(h.state!=="flee"||h.think<=0||!h.path.length)){h.think=1.2;fleeFrom(h,e);}
+ if(!panic&&h.state==="flee"&&h.flee<=0&&!h.path.length)h.state="calm";
+ if(h.state==="calm"&&(h.think<=0&&!h.path.length)){h.think=2+Math.random()*5;
+  let g;if(st.phase==="lobby"||st.phase==="intermission"&&h.kind==="bot")g=h.kind==="bot"&&st.phase==="intermission"?[P.x+(Math.random()-.5)*8,P.z+(Math.random()-.5)*8]:lobbyPoint();
+  else if(h.kind==="bot"&&!P.dead&&Math.random()<.55)g=[P.x+(Math.random()-.5)*10,P.z+(Math.random()-.5)*10];else g=st.phase==="lobby"?lobbyPoint():roomPoint();
+  if(!blocked(g[0],g[1],.45,true))h.path=pathTo(h.x,h.z,g[0],g[1]);}
+ let sp=0;if(h.path.length&&!(armed&&sees&&!panic&&h.state!=="flee")){const[nx,nz]=h.path[0];sp=wallMove(h,nx,nz,h.state==="flee"?(h.kind==="bot"?5.2:4.6):1.6,dt,.28);if(sp<0||Math.hypot(nx-h.x,nz-h.z)<.35){h.path.shift();if(sp<0)h.path=[];}}
+ animate(h.m,Math.max(0,sp),st.t);h.m.g.position.set(h.x,0,h.z);h.m.g.rotation.y=h.yaw;}
+
+// ================= KETER SCPs =================
+const KETER={"682":{name:"SCP-682",title:"Hard-to-Destroy Reptile"},"106":{name:"SCP-106",title:"The Old Man"},"939":{name:"SCP-939",title:"With Many Voices"},"457":{name:"SCP-457",title:"The Burning Man"}};
+const SCALE=()=>1+Math.max(0,st.round-1)*.07;
+function spawnPoint(minD){const all=FLOOR_ROOMS.map(k=>roomW(k)).filter(r=>Math.hypot(r.cx-P.x,r.cz-P.z)>(minD||30)&&bots().every(b=>!b.alive||Math.hypot(r.cx-b.x,r.cz-b.z)>minD*.6));const r=all.length?all[(Math.random()*all.length)|0]:roomW("server");
+ for(let i=0;i<20;i++){const x=r.x0+2+Math.random()*(r.x1-r.x0-4),z=r.z0+2+Math.random()*(r.z1-r.z0-4);if(!blocked(x,z,.8,true))return[x,z];}return[r.cx,r.cz];}
+function spawnKeter(type){const[x,z]=spawnPoint(34);const mm=type==="682"?MODELS.s682():type==="106"?MODELS.s106():type==="939"?MODELS.s939():MODELS.s457();
+ const k=SCALE();const e={type,x,z,yaw:0,m:mm,g:mm.g,stun:0,stunCd:0,hitCd:0,t:0,field:new Int16Array(W*H),retarget:0,target:null,goal:null,
+  hp:type==="939"?Math.round(16*k):type==="457"?Math.round(22*k):1e9,maxhp:0,spd:{"682":3.9,"106":1.7,"939":4.3,"457":3.1}[type]*Math.min(1.5,k),rise:type==="106"?0:1,trail:[],tt:0,voice:6,fireT:0};
+ e.maxhp=e.hp;e.g.position.set(x,0,z);scene.add(e.g);ents.push(e);feed(KETER[type].name+" (Keter) is loose");return e;}
+function removeEnt(e){scene.remove(e.g);for(const o of e.trail)scene.remove(o);const i=ents.indexOf(e);if(i>=0)ents.splice(i,1);}
+function targets(){const t=[];if(!P.dead&&gatesOpen)t.push({x:P.x,z:P.z,p:true,noisy:st.noise.r>0&&Math.hypot(st.noise.x-P.x,st.noise.z-P.z)<2});for(const h of humans)if(h.alive)t.push({x:h.x,z:h.z,h,noisy:h.noiseT>0||h.state==="flee"});return t;}
+function pickTarget(e){let best=null,bd=1e9;for(const t of targets()){let d=Math.hypot(t.x-e.x,t.z-e.z);if(e.type==="939"){if(d>28||!t.noisy)continue;}else if(t.p||t.h&&t.h.kind==="bot")d*=.75;if(d<bd){bd=d;best=t;}}return best;}
+function strike(e,reach,dmg,npcDmg){e.hitCd-=0;if(e.hitCd>0)return;
+ if(!P.dead&&gatesOpen&&Math.hypot(P.x-e.x,P.z-e.z)<reach){e.hitCd=1.2;hurt(dmg,e.type);if(e.type==="106"&&!P.dead){const[x,z]=roomPoint();P.x=x;P.z=z;msg("SCP-106 dragged you through the floor. You crawl out somewhere else.",3.5);e.rise=0;const a=Math.random()*6.28;e.x=P.x+Math.sin(a)*16;e.z=P.z+Math.cos(a)*16;}if(e.type==="457")P.burn=3;return;}
+ for(const h of humans)if(h.alive&&Math.hypot(h.x-e.x,h.z-e.z)<reach){e.hitCd=1.0;hurtHuman(h,h.kind==="bot"?dmg:npcDmg,e.type);if(e.type==="457")h.burn=3;noise(300,.25,atDist(e.x,e.z,.4));if(e.type==="106"&&h.kind==="bot"&&h.alive){const[x,z]=roomPoint();h.x=x;h.z=z;h.path=[];}if(!h.alive)e.retarget=0;return;}}
+function updKeter(e,dt){e.t+=dt;e.hitCd-=dt;e.stunCd-=dt;e.retarget-=dt;
+ if(e.stun>0){e.stun-=dt;e.g.position.set(e.x,e.type==="106"?(e.rise-1)*2:0,e.z);return;}
+ if(e.retarget<=0){e.retarget=.5;e.target=pickTarget(e);if(e.target&&e.type!=="106")bfsField(e.field,e.target.x,e.target.z);}
+ const T=e.target;const tx=T?(T.p?P.x:T.h.x):0,tz=T?(T.p?P.z:T.h.z):0;let sp=0;
+ if(e.type==="106"){const inF=st.psraT>0&&Math.hypot(st.psraX-e.x,st.psraZ-e.z)<9;if(!inF){e.rise=Math.min(1,e.rise+dt*.5);if(T&&e.rise>=1){const dx=tx-e.x,dz=tz-e.z,d=Math.hypot(dx,dz)||1;e.x+=dx/d*e.spd*dt;e.z+=dz/d*e.spd*dt;e.yaw=Math.atan2(dx,dz);sp=e.spd;}
+   e.tt-=dt;if(e.tt<=0&&e.rise>=1){e.tt=1.1;const o=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),mTar);o.rotation.x=-Math.PI/2;o.position.set(e.x,.014,e.z);scene.add(o);e.trail.push(o);if(e.trail.length>40)scene.remove(e.trail.shift());}
+   if(e.rise>=1)strike(e,.95,35,999);}animate(e.m,sp,st.t);e.g.position.set(e.x,(e.rise-1)*2,e.z);e.g.rotation.y=e.yaw;return;}
+ if(T){const[px,py]=tl(tx,tz),[ex,ey]=tl(e.x,e.z);let g=[tx,tz];if(px!==ex||py!==ey){const s=fieldStep(e.field,e.x,e.z);if(s)g=s;}sp=Math.max(0,wallMove(e,g[0],g[1],e.spd,dt,e.type==="682"?.6:.35));}
+ else{if(!e.goal||Math.hypot(e.goal[0]-e.x,e.goal[1]-e.z)<1)e.goal=roomPoint();if(!e.path||!e.path.length)e.path=pathTo(e.x,e.z,e.goal[0],e.goal[1]);if(e.path.length){const[nx,nz]=e.path[0];sp=Math.max(0,wallMove(e,nx,nz,1.5,dt,.4));if(Math.hypot(nx-e.x,nz-e.z)<.4)e.path.shift();}else e.goal=null;}
+ if(e.type==="682"){e.m.legs.forEach((lg,i)=>lg.rotation.x=Math.sin(st.t*7+i*1.6)*.5*Math.min(1,sp/2));strike(e,2.6,55,999);}
+ if(e.type==="939"){e.m.legs.forEach((lg,i)=>lg.rotation.x=Math.sin(st.t*10+i*1.6)*.5*Math.min(1,sp/3));strike(e,1.4,32,999);e.voice-=dt;if(e.voice<=0){e.voice=12+Math.random()*10;if(Math.hypot(P.x-e.x,P.z-e.z)<30&&!P.dead)msg(["\"Help… I'm hurt, over here…\"","\"Rook? Is that you? Come here…\"","\"It's gone, it's safe now…\""][(Math.random()*3)|0],2.5);}}
+ if(e.type==="457"){animate(e.m,sp,st.t);e.m.flames.forEach((f,i)=>{f.scale.y=.7+Math.sin(st.t*14+i)*.35;});e.m.light.intensity=2+Math.sin(st.t*20)*.5;strike(e,1.3,30,40);
+  e.fireT-=dt;if(e.fireT<=0&&sp>.5){e.fireT=.45;const f=new THREE.Mesh(new THREE.PlaneGeometry(1.4,1.4),B({color:0xff6a1a,transparent:true,opacity:.75,depthWrite:false,blending:THREE.AdditiveBlending}));f.rotation.x=-Math.PI/2;f.position.set(e.x,.02,e.z);scene.add(f);fires.push({x:e.x,z:e.z,t:6,m:f});}}
+ e.g.position.set(e.x,0,e.z);e.g.rotation.y=e.yaw;}
 const mTar=B({color:0x0a0806,transparent:true,opacity:.85,depthWrite:false});
+function updFires(dt){for(let i=fires.length-1;i>=0;i--){const f=fires[i];f.t-=dt;f.m.material.opacity=Math.min(.75,f.t/6)*(.8+Math.random()*.2);if(f.t<=0){scene.remove(f.m);fires.splice(i,1);continue;}
+ if(!P.dead&&Math.hypot(P.x-f.x,P.z-f.z)<1)P.burn=Math.max(P.burn,1);for(const h of humans)if(h.alive&&Math.hypot(h.x-f.x,h.z-f.z)<1)h.burn=Math.max(h.burn,1);}}
 
 // ================= ROUNDS =================
-const ROUNDS=[null,
- {z:6,sp:[],t:60,note:"SCP-049-2 instances are loose on the floor"},
- {z:10,sp:[],t:65,note:"More of them. Aim for the head, keep moving"},
- {z:8,sp:["173"],t:70,note:"SCP-173 is out · keep it in sight, Space to blink when safe"},
- {z:10,sp:["939"],t:75,note:"SCP-939 hunts by sound · don't sprint near it"},
- {z:8,sp:["096"],t:80,note:"SCP-096 is wandering · do NOT look at its face. A cloth bag (Security) stops it"},
- {z:12,sp:["106"],t:80,note:"SCP-106 walks through walls · a pSRA (Security) pins it down"},
- {z:12,sp:["173","939"],t:85,note:"SCP-173 and SCP-939 together"},
- {z:14,sp:["049"],t:85,note:"SCP-049 and a blackout · restore power at the Generator room",blackout:true},
- {z:14,sp:["096","106"],t:90,note:"SCP-096 and SCP-106"},
- {z:12,sp:["682"],t:75,note:"SCP-682 · it cannot be killed. Run."}];
-function roundDef(n){if(n<ROUNDS.length)return ROUNDS[n];const pool=["173","939","096","106","049"];const sp=[pool[n%5],pool[(n*3+1)%5]];if(n%10===0)sp.push("682");return{z:12+n,sp,t:90,note:"Round "+n+" · "+sp.map(s=>"SCP-"+s).join(", "),blackout:n%4===0};}
-function startRound(){st.round++;const d=roundDef(st.round);st.phase="round";st.roundT=d.t;st.toSpawn=d.z;st.spawnCd=1;st.def=d;
- d.sp.forEach((s,i)=>setTimeout(()=>{if(!st.over&&st.phase==="round"){spawnSpecial(s);feed("SCP-"+s+" released");}},(3+i*8)*1000));
- if(d.blackout)setTimeout(()=>{if(!st.over&&st.phase==="round"){st.power=false;st.blackout=true;msg("BLACKOUT · restore power at the Generator room",3.5);tone(60,1.2,"sawtooth",.15);}},12000);
- msg("ROUND "+st.round+" · "+d.note,4.5);tone(220,.6,"sawtooth",.1);setTimeout(()=>tone(165,.8,"sawtooth",.1),400);}
-function endRound(){st.phase="intermission";st.phaseT=22;for(const e of ents.slice())if(e.type!=="zombie")removeEnt(e);st.power=true;st.blackout=false;
- const bonus=100*st.round;addPts(bonus,"round "+st.round+" survived");msg("ROUND "+st.round+" SURVIVED · +"+bonus+" · spend your points",4);tone(660,.3,"sine",.08);setTimeout(()=>tone(880,.4,"sine",.08),250);}
-function updRounds(dt){if(st.phase==="intro"||st.phase==="intermission"){st.phaseT-=dt;if(st.phaseT<=0)startRound();return;}
- st.roundT-=dt;st.spawnCd-=dt;const alive=ents.filter(e=>e.type==="zombie").length;
- if(st.roundT>0&&st.toSpawn>0&&st.spawnCd<=0&&alive<6+st.round){spawnZombie();st.toSpawn--;st.spawnCd=Math.max(.8,3-st.round*.15);}
- if(st.roundT<=0){if(st.toSpawn>0){st.toSpawn=0;}const killables=ents.filter(e=>e.type==="zombie"||e.type==="939"||e.type==="049");if(!killables.length)endRound();}}
+const PAIRS=[["939","457"],["682","939"],["106","457"],["682","106"],["939","106"],["682","457"]];
+function startRound(){st.round++;st.phase="round";st.roundT=80+st.round*6;const pair=st.round<=PAIRS.length?PAIRS[st.round-1]:PAIRS[(Math.random()*PAIRS.length)|0];
+ pair.forEach(t=>spawnKeter(t));st.pair=pair;
+ if(st.round>=3&&st.round%3===0)setTimeout(()=>{if(!st.over&&st.phase==="round"){st.power=false;st.blackout=true;msg("BLACKOUT · restart the generators",3.5);tone(60,1.2,"sawtooth",.15);}},15000);
+ msg("ROUND "+st.round+" · CONTAINMENT BREACH · "+pair.map(t=>KETER[t].name).join(" and ")+" are loose",5);tone(220,.6,"sawtooth",.1);setTimeout(()=>tone(165,.8,"sawtooth",.1),400);}
+function endRound(early){st.phase="intermission";st.phaseT=20;for(const e of ents.slice())removeEnt(e);st.power=true;st.blackout=false;
+ const bonus=150*st.round+(early?500:0);addPts(bonus,early?"breach neutralised":"round "+st.round+" survived");
+ const lost=humans.filter(h=>h.kind==="npc"&&!h.alive);for(const h of lost){scene.remove(h.m.g);humans.splice(humans.indexOf(h),1);}const need=14-staff().length;spawnStaff(need,false);
+ for(const b of bots())if(!b.alive){b.alive=true;b.hp=100;b.m.g.rotation.z=0;b.m.g.position.y=0;scene.add(b.m.g);const[x,z]=roomPoint("atrium");b.x=x;b.z=z;b.path=[];feed(b.name+" respawned");}
+ if(P.dead){P.dead=false;P.hp=P.maxhp;const[x,z]=roomPoint("atrium");P.x=x;P.z=z;gun.visible=true;feed("You respawned");}
+ msg((early?"BREACH NEUTRALISED":"MTF RECONTAINED THE BREACH")+" · +"+bonus+" · next breach in 20s",4);tone(660,.3,"sine",.08);setTimeout(()=>tone(880,.4,"sine",.08),250);}
+function startMatch(){BOT_NAMES.forEach(([n,c])=>{if(!humans.some(h=>h.name===n)){const[x,z]=lobbyPoint();makeHuman("bot","player",n,x,z,c);feed(n+" joined the lobby");}});openGates();st.phase="countdown";st.phaseT=4;msg("Gates opening · the breach starts in 4 seconds",3.5);tone(110,1.5,"sawtooth",.08);}
+function updRounds(dt){
+ if(st.phase==="lobby"){st.phaseT-=dt;const joinAt=[19,15,11,7,4];BOT_NAMES.forEach(([n,c],i)=>{if(st.phaseT<joinAt[i]&&!humans.some(h=>h.name===n)){const[x,z]=lobbyPoint();makeHuman("bot","player",n,x,z,c);feed(n+" joined the lobby");tone(520,.08,"sine",.04);}});
+  if(st.phaseT<=0)startMatch();return;}
+ if(st.phase==="countdown"){st.phaseT-=dt;if(st.phaseT<=0)startRound();return;}
+ if(st.phase==="intermission"){st.phaseT-=dt;if(st.phaseT<=0)startRound();return;}
+ st.roundT-=dt;if(!ents.length){endRound(true);return;}if(st.roundT<=0)endRound(false);}
 
-// ================= SHOP STATIONS =================
+// ================= SHOP =================
 const RW=k=>roomW(k);
 const stations=[
  {x:RW("armory").cx,z:RW("armory").cz+.4,label:()=>"Buy ammo for "+WEAPONS[cur().id].name,cost:()=>300,can:()=>cur().res<WEAPONS[cur().id].max,act:()=>{cur().res=WEAPONS[cur().id].max;feed("Ammo restocked");}},
  {x:RW("armory").x0+3,z:RW("armory").z1-1.5,label:()=>has("shotgun")?"SPAS-12 shotgun (owned)":"Buy SPAS-12 shotgun",cost:()=>1000,can:()=>!has("shotgun"),act:()=>give("shotgun")},
  {x:RW("armory").x0+16,z:RW("armory").z1-1.5,label:()=>has("rifle")?"P90 rifle (owned)":"Buy P90 rifle",cost:()=>1500,can:()=>!has("rifle"),act:()=>give("rifle")},
  {x:RW("armory").x1-3,z:RW("armory").z1-1.5,label:()=>"Body armor (+50)",cost:()=>1250,can:()=>P.armor<50,act:()=>{P.armor=50;feed("Armor on");}},
- {x:RW("scp914").cx,z:RW("scp914").z0+5,label:()=>cur().up?WEAPONS[cur().id].name+" already refined":"SCP-914 Very Fine: refine "+WEAPONS[cur().id].name+" (×2 damage)",cost:()=>2500,can:()=>!cur().up,act:()=>{cur().up=true;buildGun();feed("Weapon refined by SCP-914");msg("The Clockworks hand back something better.",2.5);}},
+ {x:RW("scp914").cx,z:RW("scp914").z0+5,label:()=>cur().up?WEAPONS[cur().id].name+" already refined":"SCP-914 Very Fine: refine "+WEAPONS[cur().id].name+" (×2 damage)",cost:()=>2500,can:()=>!cur().up,act:()=>{cur().up=true;buildGun();feed("Weapon refined by SCP-914");}},
  {x:RW("breakroom").x0+3,z:RW("breakroom").z0+2,label:()=>"SCP-294: coffee (+50 health)",cost:()=>300,can:()=>P.hp<P.maxhp,act:()=>{P.hp=Math.min(P.maxhp,P.hp+50);feed("Coffee");}},
  {x:RW("breakroom").x0+7,z:RW("breakroom").z0+1.6,label:()=>"SCP-294: adrenaline (sprint & speed, 30s)",cost:()=>400,can:()=>P.adren<=0,act:()=>{P.adren=30;feed("Adrenaline");}},
  {x:RW("medical").cx,z:RW("medical").z1-2,label:()=>P.revive?"SCP-500 already in your system":"SCP-500 pill: full heal + one revive",cost:()=>2500,can:()=>!P.revive,act:()=>{P.revive=true;P.hp=P.maxhp;feed("SCP-500 ready");}},
  {x:RW("security").cx-3,z:RW("security").z0+5,label:()=>"Portable reality anchor (pins SCP-106, 20s)",cost:()=>750,can:()=>P.psra<2,act:()=>{P.psra++;feed("pSRA charge");}},
- {x:RW("security").cx+3,z:RW("security").z0+5,label:()=>P.bag?"Cloth bag (carried)":"Cloth bag (hood SCP-096)",cost:()=>500,can:()=>!P.bag,act:()=>{P.bag=true;feed("Cloth bag");}},
+ {x:RW("security").cx+3,z:RW("security").z0+5,label:()=>"Call an armed guard to the floor",cost:()=>800,can:()=>true,act:()=>{const[x,z]=roomPoint("security");makeHuman("npc","guard","Guard",x,z);feed("Guard dispatched");}},
  {x:RW("generator").cx,z:RW("generator").z1-1.2,label:()=>st.power?"Generators running":"Restart the generators",cost:()=>0,can:()=>!st.power,act:()=>{st.power=true;st.blackout=false;msg("Power restored",2);tone(440,.3,"square",.06);}}];
 const has=id=>owned.some(o=>o.id===id);
 function give(id){owned.push({id,ammo:WEAPONS[id].mag,res:WEAPONS[id].res,up:false});P.slot=owned.length-1;reloadT=0;buildGun();feed(WEAPONS[id].name+" acquired");}
-// station markers
 for(const s of stations){const m=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,.03,20),B({color:0xe6b622,transparent:true,opacity:.55}));m.position.set(s.x,.02,s.z);scene.add(m);s.mark=m;}
 
 // ================= INPUT =================
 const keys={};const cv=$("c");
-addEventListener("keydown",e=>{keys[e.code]=true;if(!st.started||st.over)return;
- if(e.code==="KeyR")startReload();if(e.code==="KeyF"){P.flash=!P.flash;tone(900,.05,"square",.03);}if(e.code==="Space"){e.preventDefault();if(P.closed<=0){P.closed=.2;P.blink=1;}}
+addEventListener("keydown",e=>{keys[e.code]=true;if(e.code==="Tab"){e.preventDefault();st.scoreOpen=true;}if(!st.started||st.over)return;
+ if(e.code==="Enter"&&st.phase==="lobby"&&st.phaseT>3){st.phaseT=3;msg("You're ready · starting",2);}
+ if(P.dead){if(e.code==="KeyQ"||e.code==="Space")st.spect++;return;}
+ if(e.code==="KeyR")startReload();if(e.code==="KeyF"){P.flash=!P.flash;tone(900,.05,"square",.03);}
  if(e.code==="KeyV")knife();if(e.code==="KeyE")interact();if(/^Digit[1-3]$/.test(e.code)){const i=+e.code.slice(5)-1;if(i<owned.length&&i!==P.slot){P.slot=i;reloadT=0;buildGun();}}
  if(e.code==="KeyG"&&P.psra>0)usePSRA();});
-addEventListener("keyup",e=>{keys[e.code]=false;});
+addEventListener("keyup",e=>{keys[e.code]=false;if(e.code==="Tab")st.scoreOpen=false;});
 const lock=()=>{if(st.started&&!st.over&&document.pointerLockElement!==cv){try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}}};
 cv.addEventListener("click",lock);
-cv.addEventListener("mousedown",e=>{if(e.button===0){mouseDown=true;if(document.pointerLockElement===cv)fire();}});addEventListener("mouseup",e=>{if(e.button===0)mouseDown=false;});
+cv.addEventListener("mousedown",e=>{if(e.button===0){mouseDown=true;if(document.pointerLockElement===cv){if(P.dead)st.spect++;else fire();}}});addEventListener("mouseup",e=>{if(e.button===0)mouseDown=false;});
 addEventListener("mousemove",e=>{if(document.pointerLockElement!==cv)return;P.yaw-=e.movementX*.0022;P.pitch=Math.max(-1.35,Math.min(1.35,P.pitch-e.movementY*.0022));});
-function interact(){const p=prompt();if(!p)return;if(p.s){const c=p.s.cost();if(!p.s.can())return;if(st.points<c){msg("Not enough points ("+c+")",1.5);tone(160,.2,"square",.05);return;}st.points-=c;p.s.act();tone(880,.08,"sine",.06);}else p.fn();}
-function prompt(){for(const s of stations)if(Math.hypot(s.x-P.x,s.z-P.z)<2)return{s,text:s.label()+(s.can()&&s.cost()>0?" · "+s.cost()+" pts":"")};
- for(const e of ents)if(e.type==="096"&&e.state==="docile"&&!e.bagged&&P.bag&&dP(e)<2)return{fn:()=>{e.bagged=true;e.m.bag.visible=true;P.bag=false;msg("SCP-096 is hooded. Its face is safe now.",3);},text:"Pull the cloth bag over SCP-096's head"};
- return null;}
-function usePSRA(){P.psra--;st.psraT=20;st.psraX=P.x;st.psraZ=P.z;psraMesh.position.set(P.x,0,P.z);psraMesh.visible=true;msg("pSRA deployed · SCP-106 is pinned inside the field",2.5);tone(220,.6,"sine",.08);}
+function interact(){const p=prompt();if(!p)return;const c=p.s.cost();if(!p.s.can())return;if(st.points<c){msg("Not enough points ("+c+")",1.5);tone(160,.2,"square",.05);return;}st.points-=c;p.s.act();tone(880,.08,"sine",.06);}
+function prompt(){if(P.dead)return null;for(const s of stations)if(Math.hypot(s.x-P.x,s.z-P.z)<2)return{s,text:s.label()+(s.can()&&s.cost()>0?" · "+s.cost()+" pts":"")};return null;}
 const psraMesh=new THREE.Group();{const b=new THREE.Mesh(new THREE.SphereGeometry(9,24,16),B({color:0x5fe0ff,transparent:true,opacity:.07,depthWrite:false,side:THREE.DoubleSide}));psraMesh.add(b);const p=new THREE.Mesh(new THREE.CylinderGeometry(.08,.12,1.3,8),mat.steel);p.position.y=.65;psraMesh.add(p);ball(.18,mat.visor,0,1.4,0,psraMesh);}psraMesh.visible=false;scene.add(psraMesh);
+function usePSRA(){P.psra--;st.psraT=20;st.psraX=P.x;st.psraZ=P.z;psraMesh.position.set(P.x,0,P.z);psraMesh.visible=true;msg("pSRA deployed · SCP-106 is pinned inside the field",2.5);tone(220,.6,"sine",.08);}
 function startReload(){const w=WEAPONS[cur().id];if(reloadT>0||cur().ammo>=w.mag||cur().res<=0)return;reloadT=w.reloadT;tone(400,.08,"square",.04);}
-function fire(){if(st.over||reloadT>0||fireCd>0)return;const o=cur(),w=WEAPONS[o.id];if(o.ammo<=0){startReload();tone(200,.05,"square",.03);return;}
+function fire(){if(st.over||P.dead||reloadT>0||fireCd>0)return;const o=cur(),w=WEAPONS[o.id];if(o.ammo<=0){startReload();tone(200,.05,"square",.03);return;}
  o.ammo--;fireCd=w.rate;muzzle.intensity=4;muzzleT=.05;kick=.06;tone(o.id==="shotgun"?80:130,.08,"sawtooth",.1);noise(o.id==="shotgun"?900:2000,.1,.32);st.noise={x:P.x,z:P.z,r:32};
  const dmg=w.dmg*(o.up?2:1);let hitAny=false;
  for(let p=0;p<w.pellets;p++){const yaw=P.yaw+(Math.random()-.5)*w.spread*2,pit=P.pitch+(Math.random()-.5)*w.spread*2;const fx=-Math.sin(yaw)*Math.cos(pit),fy=Math.sin(pit),fz=-Math.cos(yaw)*Math.cos(pit);
-  let best=null,bd=60;for(const e of ents){if(e.hp>1e8&&e.type!=="173"&&e.type!=="096"&&e.type!=="106"&&e.type!=="682")continue;const hh=e.type==="939"?.85:e.type==="682"?1.3:1.2,rad=e.type==="682"?1.3:.55;
+  let best=null,bd=60;for(const e of ents){const hh=e.type==="939"?.85:e.type==="682"?1.3:1.2,rad=e.type==="682"?1.3:.6;
    const tx=e.x-P.x,ty=hh-P.eye,tz=e.z-P.z,al=tx*fx+ty*fy+tz*fz;if(al<=0||al>bd)continue;if(Math.hypot(tx-fx*al,ty-fy*al,tz-fz*al)>rad||!los(P.x,P.z,e.x,e.z))continue;bd=al;best=e;}
-  if(best){hitAny=true;damage(best,dmg);}}
+  if(best){hitAny=true;damage(best,dmg,null);}}
  if(hitAny){$("hit").style.opacity=1;setTimeout(()=>$("hit").style.opacity=0,70);}}
-function damage(e,d){if(e.hp>1e8){if(Math.random()<.3)msg(e.type==="173"?"Bullets just chip the concrete":e.type==="096"?"Bullets don't hurt SCP-096":e.type==="106"?"The rounds pass straight through":"It doesn't even notice",1.6);if(e.type==="682")e.stun=Math.max(e.stun,.25);return;}
- e.hp-=d;e.stun=Math.max(e.stun,e.type==="049"?.15:.2);addPts(10);if(e.hp<=0){st.kills++;addPts(e.pts,e.type==="zombie"?"kill":"SCP-"+e.type+" neutralised");removeEnt(e);noise(500,.3,.4);}}
-function knife(){if(P.knifeCd>0)return;P.knifeCd=.5;kick=.12;noise(1600,.08,.2);for(const e of ents)if(dP(e)<1.9&&e.hp<1e8){const a=Math.atan2(e.x-P.x,e.z-P.z),fy=Math.atan2(-Math.sin(P.yaw),-Math.cos(P.yaw));let df=Math.abs(a-fy);if(df>Math.PI)df=2*Math.PI-df;if(df<.8){damage(e,2);break;}}}
+function damage(e,d,by){if(!ents.includes(e))return;
+ if(e.hp>1e8){if(e.type==="682"&&e.stunCd<=0){e.stun=.35;e.stunCd=1.4;}if(!by&&Math.random()<.25)msg(e.type==="682"?"SCP-682 shrugs it off · it can't be killed, only slowed":"The rounds pass straight through SCP-106 · use a pSRA",1.8);return;}
+ if(e.type==="457")d*=.6;e.hp-=d;if(e.stunCd<=0){e.stun=.15;e.stunCd=.8;}if(!by)addPts(10);
+ if(e.hp<=0){removeEnt(e);if(by){by.kills++;feed(by.name+" neutralised "+KETER[e.type].name);addPts(150);}else{st.kills++;addPts(600,KETER[e.type].name+" neutralised");}noise(400,.6,.4);}}
+function knife(){if(P.knifeCd>0)return;P.knifeCd=.5;kick=.12;noise(1600,.08,.2);for(const e of ents)if(Math.hypot(e.x-P.x,e.z-P.z)<1.9){const a=Math.atan2(e.x-P.x,e.z-P.z),fy=Math.atan2(-Math.sin(P.yaw),-Math.cos(P.yaw));let df=Math.abs(a-fy);if(df>Math.PI)df=2*Math.PI-df;if(df<.8){damage(e,2,null);break;}}}
+
+// ================= PLAYER DAMAGE / SPECTATE =================
+const CAUSE={"682":"SCP-682 tore through you.","939":"SCP-939 heard you.","106":"SCP-106 dragged you down for good.","457":"SCP-457 burned you alive."};
+function hurt(n,cause){if(st.over||P.dead)return;if(P.armor>0){const a=Math.min(P.armor,n*.6);P.armor-=a;n-=a;}P.hp-=n;P.lastHurt=.45;tone(90,.15,"sawtooth",.08);
+ if(P.hp<=0){if(P.revive){P.revive=false;P.hp=P.maxhp*.6;msg("SCP-500 kicked in. You're back up.",3);feed("Revived by SCP-500");return;}
+  P.dead=true;P.cause=cause;P.burn=0;gun.visible=false;feed("You were killed by SCP-"+cause);
+  if(bots().some(b=>b.alive))msg("YOU DIED · "+CAUSE[cause]+" Spectating your team · you respawn next round (click to switch)",5);}}
+function aliveTeam(){return bots().filter(b=>b.alive);}
 
 // ================= MINIMAP =================
-const mapC=$("map").getContext("2d");const base=document.createElement("canvas");base.width=W*4;base.height=H*4;{const g=base.getContext("2d");for(let y=0;y<H;y++)for(let x=0;x<W;x++){g.fillStyle=G[y][x]===0?"#3a4448":"#0b0e10";g.fillRect(x*4,y*4,4,4);}
+const mapC=$("map").getContext("2d");const base=document.createElement("canvas");base.width=W*4;base.height=H*4;{const g=base.getContext("2d");for(let y=0;y<H;y++)for(let x=0;x<W;x++){g.fillStyle=G[y][x]===1?"#0b0e10":"#3a4448";g.fillRect(x*4,y*4,4,4);}
  g.fillStyle="#e6b622";for(const s of stations)g.fillRect(s.x-2,s.z-2,4,4);}
-function drawMap(){mapC.clearRect(0,0,176,136);mapC.drawImage(base,0,0);for(const e of ents){mapC.fillStyle=e.type==="zombie"?"#9a6aff":"#ff3a2a";mapC.fillRect(e.x-1.5,e.z-1.5,3,3);}
- mapC.save();mapC.translate(P.x,P.z);mapC.rotate(-P.yaw);mapC.fillStyle="#fff";mapC.beginPath();mapC.moveTo(0,-5);mapC.lineTo(3.5,4);mapC.lineTo(-3.5,4);mapC.fill();mapC.restore();}
+function drawMap(){mapC.clearRect(0,0,176,136);mapC.drawImage(base,0,0);if(!gatesOpen){mapC.fillStyle="#e6b622";for(const g of GATES)mapC.fillRect(g.x-g.w/2-1,g.z-g.d/2-1,g.w+2,g.d+2);}
+ for(const h of humans)if(h.alive){mapC.fillStyle=h.kind==="bot"?h.col:"#c8c8c0";mapC.fillRect(h.x-1.5,h.z-1.5,3,3);}
+ for(const e of ents){mapC.fillStyle="#ff3a2a";mapC.beginPath();mapC.arc(e.x,e.z,3,0,7);mapC.fill();}
+ if(!P.dead){mapC.save();mapC.translate(P.x,P.z);mapC.rotate(-P.yaw);mapC.fillStyle="#fff";mapC.beginPath();mapC.moveTo(0,-5);mapC.lineTo(3.5,4);mapC.lineTo(-3.5,4);mapC.fill();mapC.restore();}}
 
 // ================= LOOP =================
-function gameOver(cause){if(st.over)return;st.over=true;try{document.exitPointerLock();}catch(e){}
- const C={zombie:"Overwhelmed by SCP-049-2 instances.","173":"SCP-173 moved while you blinked.","939":"SCP-939 heard you.","096":"SCP-096 found the one who saw its face.","106":"SCP-106 dragged you down for good.","049":"SCP-049 declared you cured.","682":"SCP-682 was not slowed down."};
- const rounds=Math.max(0,st.round-(st.phase==="round"?1:0));let best=0;try{best=+localStorage.getItem("s19best")||0;if(rounds>best)localStorage.setItem("s19best",rounds);}catch(e){}
- $("ot").textContent="YOU DIED · ROUND "+st.round;$("od").textContent=(C[cause]||"Killed on the floor.")+(rounds>best?" New best!":best?" Best: "+best+" rounds.":"");
+function gameOver(){if(st.over)return;st.over=true;try{document.exitPointerLock();}catch(e){}
+ const rounds=Math.max(0,st.round-1);let best=0;try{best=+localStorage.getItem("s19mpbest")||0;if(rounds>best)localStorage.setItem("s19mpbest",rounds);}catch(e){}
+ $("ot").textContent="SQUAD WIPED · ROUND "+st.round;$("od").textContent="Every player on the floor is down. Last hit on you: "+(CAUSE[P.cause]||"unknown")+(rounds>best?" New best!":best?" Best: "+best+" rounds.":"");
  $("sr").textContent=rounds;$("sk").textContent=st.kills;$("sp").textContent=st.earned;$("over").style.display="grid";tone(70,.6,"sawtooth",.2);}
-function step(dt){st.t+=dt;updRounds(dt);if(st.phase==="round")addPts(0);
- // movement
- const moving=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD;const sprint=keys.ShiftLeft&&moving&&(P.stam>.05||P.adren>0);
- const sp=(sprint?6.0:3.6)*(P.adren>0?1.15:1);if(sprint&&P.adren<=0)P.stam=Math.max(0,P.stam-dt*.2);else if(!sprint)P.stam=Math.min(1,P.stam+dt*.15);P.adren=Math.max(0,P.adren-dt);
- st.noise.r=Math.max(0,st.noise.r-dt*22);if(moving)st.noise={x:P.x,z:P.z,r:Math.max(st.noise.r,sprint?22:7)};
- let mx=0,mz=0;const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);if(keys.KeyW){mx+=fx;mz+=fz;}if(keys.KeyS){mx-=fx;mz-=fz;}if(keys.KeyA){mx+=fz;mz-=fx;}if(keys.KeyD){mx-=fz;mz+=fx;}
- const ml=Math.hypot(mx,mz);P.speed=0;if(ml>0){mx=mx/ml*sp*dt;mz=mz/ml*sp*dt;const ox=P.x,oz=P.z;if(!blocked(P.x+mx,P.z,.32,true))P.x+=mx;if(!blocked(P.x,P.z+mz,.32,true))P.z+=mz;P.speed=Math.hypot(P.x-ox,P.z-oz)/dt;}
- // blink (only matters when SCP-173 is out)
- const has173=ents.some(e=>e.type==="173");if(P.closed>0)P.closed-=dt;else if(has173){P.blink-=dt/5.5;if(P.blink<=0){P.closed=.2;P.blink=1;}}else P.blink=1;
- // weapon timers
- fireCd-=dt;P.knifeCd-=dt;if(reloadT>0){reloadT-=dt;gun.rotation.x=-.5;if(reloadT<=0){const o=cur(),w=WEAPONS[o.id],n=Math.min(w.mag-o.ammo,o.res);o.ammo+=n;o.res-=n;gun.rotation.x=0;}}
- if(mouseDown&&WEAPONS[cur().id].auto&&document.pointerLockElement===cv)fire();
+function step(dt){st.t+=dt;updRounds(dt);if(st.phase==="round"&&!P.dead)st.points+=dt*2,st.earned+=dt*2;
+ if(!P.dead){const moving=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD;const sprint=keys.ShiftLeft&&moving&&(P.stam>.05||P.adren>0);
+  const sp=(sprint?6.0:3.6)*(P.adren>0?1.15:1);if(sprint&&P.adren<=0)P.stam=Math.max(0,P.stam-dt*.2);else if(!sprint)P.stam=Math.min(1,P.stam+dt*.15);P.adren=Math.max(0,P.adren-dt);
+  st.noise.r=Math.max(0,st.noise.r-dt*22);if(moving&&sprint)st.noise={x:P.x,z:P.z,r:Math.max(st.noise.r,22)};
+  let mx=0,mz=0;const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);if(keys.KeyW){mx+=fx;mz+=fz;}if(keys.KeyS){mx-=fx;mz-=fz;}if(keys.KeyA){mx+=fz;mz-=fx;}if(keys.KeyD){mx-=fz;mz+=fx;}
+  const ml=Math.hypot(mx,mz);P.speed=0;if(ml>0){mx=mx/ml*sp*dt;mz=mz/ml*sp*dt;const ox=P.x,oz=P.z;if(!blocked(P.x+mx,P.z,.32,true))P.x+=mx;if(!blocked(P.x,P.z+mz,.32,true))P.z+=mz;P.speed=Math.hypot(P.x-ox,P.z-oz)/dt;}
+  if(P.burn>0){P.burn-=dt;hurt(14*dt,"457");}
+  fireCd-=dt;P.knifeCd-=dt;if(reloadT>0){reloadT-=dt;gun.rotation.x=-.5;if(reloadT<=0){const o=cur(),w=WEAPONS[o.id],n=Math.min(w.mag-o.ammo,o.res);o.ammo+=n;o.res-=n;gun.rotation.x=0;}}
+  if(mouseDown&&WEAPONS[cur().id].auto&&document.pointerLockElement===cv)fire();}
  if(muzzleT>0){muzzleT-=dt;if(muzzleT<=0)muzzle.intensity=0;}kick=Math.max(0,kick-dt*.6);gun.position.z=-.45+kick;
- if(st.psraT>0){st.psraT-=dt;psraMesh.children[0].material.opacity=.05+Math.sin(st.t*4)*.02;if(st.psraT<=0)psraMesh.visible=false;}
- // AI
- st.flowT-=dt;if(st.flowT<=0){st.flowT=.25;buildFlow(P.x,P.z);}
- for(const e of ents.slice())updEnt(e,dt);
- // SCP-372 paranoia from round 4
- if(st.round>=4&&st.phase==="round"){st.t372=(st.t372||20)-dt;if(st.v372>0){st.v372-=dt;if(st.v372<=0)s372.visible=false;}else if(st.t372<=0){st.t372=16+Math.random()*16;const side=Math.random()<.5?1:-1,a=P.yaw+side*1.15,x=P.x-Math.sin(a)*4,z=P.z-Math.cos(a)*4;if(!blocked(x,z,.2,false)){s372.position.set(x,0,z);s372.rotation.y=Math.atan2(P.x-x,P.z-z);s372.visible=true;st.v372=.18;P.stam=Math.max(0,P.stam-.3);noise(2400,.2,.25);}}}
- // lighting
- updLights(dt,P.x,P.z,st.power);const alarm=st.phase==="round"&&ents.some(e=>e.type!=="zombie");const pulse=(Math.sin(st.t*4)+1)/2;emerg.forEach(l=>l.intensity=alarm||!st.power?(st.power?.6:1.5)*pulse:0);
- hemi.intensity=st.power?.32:.05;mat.lamp.color.setHex(st.power?0xf6f8ff:0x1a1a1a);mat.vend.color.setHex(st.power?0xd8e8ff:0x111111);flash.intensity=P.flash?2.4:0;
- $("alarm").style.opacity=alarm?pulse*.4:0;for(const s of stations)s.mark.material.opacity=s.can()?(.35+pulse*.35):.12;}
-function hud(dt){const o=cur(),w=WEAPONS[o.id];$("rnd").firstChild.textContent=Math.max(1,st.round);
- $("timer").textContent=st.phase==="round"?(st.roundT>0?"Survive "+Math.ceil(st.roundT)+"s":"Clear the floor · "+ents.filter(e=>e.type==="zombie"||e.type==="939"||e.type==="049").length+" left"):st.phase==="intermission"?"Next round in "+Math.ceil(st.phaseT)+"s":"Get ready · "+Math.ceil(st.phaseT)+"s";
- const sp=ents.filter(e=>e.type!=="zombie").map(e=>"SCP-"+e.type+(e.type==="096"?(e.bagged?" (hooded)":" · "+e.state):""));$("threat").textContent=sp.length?"Loose: "+sp.join(" · "):"";
- $("pts").firstChild.textContent=Math.round(st.points);$("hp").firstChild.style.width=Math.max(0,P.hp/P.maxhp*100)+"%";$("hpn").textContent=Math.max(0,Math.ceil(P.hp))+(P.revive?" · SCP-500 ready":"");
- $("ar").style.display=P.armor>0?"block":"none";$("ar").firstChild.style.width=P.armor*2+"%";$("st").firstChild.style.width=P.stam*100+"%";
- const has173=ents.some(e=>e.type==="173");$("bl").style.display=has173?"block":"none";$("bl").firstChild.style.width=P.blink*100+"%";$("bln").textContent=has173?"Blink [Space]":(P.adren>0?"Adrenaline":"");
- $("ammo").textContent=reloadT>0?"RELOADING":o.ammo+" / "+o.res;$("wname").textContent=w.name+(o.up?" · refined":"")+" · "+owned.map((x,i)=>(i+1)+":"+WEAPONS[x.id].name.split(" ")[0]).join("  ")+(P.psra?" · pSRA×"+P.psra+" [G]":"")+(P.bag?" · bag":"");
- $("lid").style.opacity=P.closed>0?1:Math.max(0,(.12-P.blink)*4);if(P.lastHurt>0)P.lastHurt-=dt;$("hurt").style.opacity=Math.max(P.lastHurt*2,(P.maxhp-P.hp)/P.maxhp*.5);
- const p=prompt();$("prompt").style.display=p?"block":"none";if(p)$("prompt").textContent="[E] "+p.text;if(msgT>0){msgT-=dt;if(msgT<=0)$("msg").style.opacity=0;}drawMap();}
+ if(st.psraT>0){st.psraT-=dt;if(st.psraT<=0)psraMesh.visible=false;}
+ if(gatesOpen&&gateLift<1){gateLift=Math.min(1,gateLift+dt*.35);for(const g of GATES)g.m.position.y=WH/2+gateLift*(WH-.3);}
+ for(const h of humans)updHuman(h,dt);for(const e of ents.slice())updKeter(e,dt);updFires(dt);
+ if(st.phase==="round"&&P.dead&&!aliveTeam().length)gameOver();
+ // SCP-372 paranoia from round 2
+ if(st.round>=2&&st.phase==="round"&&!P.dead){st.t372=(st.t372||20)-dt;if(st.v372>0){st.v372-=dt;if(st.v372<=0)s372.visible=false;}else if(st.t372<=0){st.t372=18+Math.random()*16;const side=Math.random()<.5?1:-1,a=P.yaw+side*1.15,x=P.x-Math.sin(a)*4,z=P.z-Math.cos(a)*4;if(!blocked(x,z,.2,false)){s372.position.set(x,0,z);s372.rotation.y=Math.atan2(P.x-x,P.z-z);s372.visible=true;st.v372=.18;noise(2400,.2,.25);}}}
+ const vx=P.dead&&aliveTeam().length?aliveTeam()[st.spect%aliveTeam().length]:null;const lx=vx?vx.x:P.x,lz=vx?vx.z:P.z;
+ updLights(dt,lx,lz,st.power);const alarm=st.phase==="round";const pulse=(Math.sin(st.t*4)+1)/2;emerg.forEach(l=>l.intensity=alarm||!st.power?(st.power?.6:1.5)*pulse:0);
+ hemi.intensity=st.power?.32:.05;mat.lamp.color.setHex(st.power?0xf6f8ff:0x1a1a1a);mat.vend.color.setHex(st.power?0xd8e8ff:0x111111);flash.intensity=P.flash&&!P.dead?2.4:0;
+ $("alarm").style.opacity=alarm?pulse*.35:0;for(const s of stations)s.mark.material.opacity=s.can()?(.35+pulse*.35):.12;}
+function hud(dt){const o=cur(),w=WEAPONS[o.id];$("rnd").firstChild.textContent=st.phase==="lobby"?"LOBBY":Math.max(1,st.round);
+ const team=bots();const alive=team.filter(b=>b.alive).length+(P.dead?0:1);
+ $("timer").textContent=st.phase==="round"?"Survive "+Math.ceil(st.roundT)+"s":st.phase==="intermission"?"Next breach in "+Math.ceil(st.phaseT)+"s":st.phase==="countdown"?"Breach in "+Math.ceil(st.phaseT)+"s":"Players "+(team.length+1)+"/6 · starting in "+Math.ceil(st.phaseT)+"s";
+ $("threat").textContent=ents.length?ents.map(e=>KETER[e.type].name+" [KETER]"+(e.hp<1e8?" "+Math.max(0,Math.round(e.hp/e.maxhp*100))+"%":"")).join("  ·  "):"";
+ $("squad").textContent="Players alive "+alive+"/"+(team.length+1)+" · staff alive "+staff().length;
+ $("pts").firstChild.textContent=Math.round(st.points);$("hp").firstChild.style.width=Math.max(0,P.hp/P.maxhp*100)+"%";$("hpn").textContent=P.dead?"DEAD":Math.max(0,Math.ceil(P.hp))+(P.revive?" · SCP-500 ready":"");
+ $("ar").style.display=P.armor>0?"block":"none";$("ar").firstChild.style.width=P.armor*2+"%";$("st").firstChild.style.width=P.stam*100+"%";$("bln").textContent=P.burn>0?"ON FIRE":P.adren>0?"Adrenaline":"";
+ $("ammo").textContent=P.dead?"SPECTATING":reloadT>0?"RELOADING":o.ammo+" / "+o.res;$("wname").textContent=P.dead?(aliveTeam().length?aliveTeam()[st.spect%aliveTeam().length].name+" · click to switch":""):w.name+(o.up?" · refined":"")+" · "+owned.map((x,i)=>(i+1)+":"+WEAPONS[x.id].name.split(" ")[0]).join("  ")+(P.psra?" · pSRA×"+P.psra+" [G]":"");
+ if(P.lastHurt>0)P.lastHurt-=dt;$("hurt").style.opacity=P.dead?0:Math.max(P.lastHurt*2,(P.maxhp-P.hp)/P.maxhp*.5,P.burn>0?.5:0);$("cross").style.display=P.dead?"none":"block";
+ const p=prompt();$("prompt").style.display=p?"block":"none";if(p)$("prompt").textContent="[E] "+p.text;if(msgT>0){msgT-=dt;if(msgT<=0)$("msg").style.opacity=0;}
+ const sb=$("score");sb.style.display=st.scoreOpen||st.phase==="lobby"?"block":"none";if(sb.style.display==="block"){const rows=[["You","#ffffff",!P.dead,st.kills]].concat(team.map(b=>[b.name,b.col,b.alive,b.kills]));
+  sb.innerHTML="<h4>"+(st.phase==="lobby"?"Lobby · waiting for players":"Players")+"</h4>"+rows.map(()=>"<div class=row><span></span><span></span></div>").join("")+(st.phase==="lobby"?"<p>Press Enter when ready · Tab shows this list in-game</p>":"");
+  [...sb.querySelectorAll(".row")].forEach((r,i)=>{const[n,c,a,k]=rows[i];r.children[0].textContent=n;r.children[0].style.color=c;r.children[1].textContent=st.phase==="lobby"?"ready":(a?"alive":"dead")+" · "+k+" kills";});}
+ drawMap();}
 let last=0;function frame(ts){requestAnimationFrame(frame);const raw=Math.min(.05,(ts-last)/1000||0);last=ts;if(!st.started)return;if(!st.over)step(raw);hud(raw);
- P.bob+=P.speed*raw;cam.position.set(P.x,P.eye+Math.sin(P.bob*2.2)*.035,P.z);cam.rotation.set(P.pitch+kick*.3,P.yaw,0,"YXZ");gun.position.x=.24+Math.sin(P.bob*1.1)*.012;R.render(scene,cam);}
+ if(P.dead&&aliveTeam().length){const b=aliveTeam()[st.spect%aliveTeam().length];cam.position.set(b.x+Math.sin(P.yaw)*3.2,2.6,b.z+Math.cos(P.yaw)*3.2);cam.rotation.set(-.3,P.yaw,0,"YXZ");}
+ else{P.bob+=P.speed*raw;cam.position.set(P.x,P.eye+Math.sin(P.bob*2.2)*.035,P.z);cam.rotation.set(P.pitch+kick*.3,P.yaw,0,"YXZ");gun.position.x=.24+Math.sin(P.bob*1.1)*.012;}
+ R.render(scene,cam);}
 requestAnimationFrame(frame);
-try{const b=+localStorage.getItem("s19best");if(b)$("best").textContent="Your best: "+b+" rounds survived.";}catch(e){}
-$("go").onclick=()=>{audio();$("start").style.display="none";st.started=true;msg("Get ready · the first round starts in a few seconds. Points buy guns, ammo and SCP help.",4);lock();};
+spawnStaff(14,false);
+try{const b=+localStorage.getItem("s19mpbest");if(b)$("best").textContent="Your best: "+b+" rounds survived.";}catch(e){}
+$("go").onclick=()=>{audio();$("start").style.display="none";st.started=true;msg("You joined the lobby · waiting for players",3.5);lock();};
 $("again").onclick=()=>location.reload();
 }
+
 </script>
 </body>
 </html>

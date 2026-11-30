@@ -1,7 +1,7 @@
 GAME VAULT - HOW TO USE
 
 PLAY ON THIS COMPUTER
-  Open index.html (double-click it). All 17 games are in the "games" folder.
+  Open index.html (double-click it). All 19 games are in the "games" folder.
   SCP Unified is an early work-in-progress test.
   Some games need internet (they load 3D graphics and fonts online).
 
@@ -63,3 +63,10 @@ ONLINE PLAY
   Gambit Arena: one player creates a match and shares the code.
   Some school or office wifi blocks player-to-player connections.
   If friends can't see each other, try a home wifi or phone hotspot.
+
+HOMEPAGE SECTIONS
+  "New games" and "Recently updated" show the newest additions and updates.
+  "Most popular" counts visits from everyone when the site is on Netlify
+  (a small Netlify Function in netlify/functions/visits.mjs keeps the count).
+  Anywhere else (like opening index.html on your computer) it shows the
+  visits from that device only.
