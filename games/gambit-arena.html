@@ -38,7 +38,8 @@
     for (var i = 0; i < str.length; i++) { var c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822507); }
     return ((h1 >>> 0).toString(16) + (h2 >>> 0).toString(16));
   }
-  function opts() { var o = { debug: 0 }, x = window.GV_PEER_OPTS; if (x) for (var k in x) o[k] = x[k]; return o; }
+  function opts() { var o = { debug: 0, config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }], sdpSemantics: 'unified-plan' } }, x = window.GV_PEER_OPTS; if (x) for (var k in x) o[k] = x[k]; return o; }
   function rid() { return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
   function Room(name) {
@@ -125,23 +126,25 @@
     if (this.conn && this.conn.open) { try { this.conn.send({ t: 'p', id: this.id, p: this.mine }); } catch (e) {} }
   };
   Room.prototype._relay = function (now) {   // backup route through the site's /api/room function
-    var R = this.rl, self = this; if (!R.on || R.busy) return;
+    var R = this.rl, self = this; if (!R.on || R.busy >= 2) return;
     if (R.seen && now - R.seen > 8000 && Object.keys(R.table).length) { R.table = {}; this._notifyPeers(); }
     var direct = Object.keys(this.table).length, viaRelay = false;
     for (var k in R.table) if (!(k in this.table)) { viaRelay = true; break; }
-    var gap = viaRelay ? 250 : (direct ? 3000 : 1000);   // fast only while someone is reachable just through the backup
+    var gap = viaRelay ? 120 : (direct ? 3000 : 1000);   // fast only while someone is reachable just through the backup
     if (R.fails > 3) gap = Math.max(gap, 4000);
-    if (now - R.at < gap) return;
-    R.at = now; R.busy = true;
+    if (now - R.at < gap || (R.busy && !viaRelay)) return;   // up to two requests at once while on the backup, so updates arrive more often
+    R.at = now; R.busy++; var q = R.q = (R.q || 0) + 1;
     fetch('/api/room', { method: 'POST', headers: { 'content-type': 'application/json' }, cache: 'no-store',
       body: JSON.stringify({ r: this.name, id: this.id, p: this.mine }) })
       .then(function (r) { if (r.status === 404) R.on = false; return r.ok ? r.json() : null; })
       .then(function (d) {
-        R.busy = false; if (self.left) return;
+        R.busy--; if (self.left) return;
+        if (d && q < (R.got || 0)) return;   // an older answer that arrived late
+        R.got = q;
         if (!d || !d.peers || typeof d.peers !== 'object') { R.fails++; return; }
         var t = {}; for (var k in d.peers) if (k !== self.id && d.peers[k] && typeof d.peers[k] === 'object') t[k] = d.peers[k];
         R.fails = 0; R.ok = true; R.seen = Date.now(); R.table = t; self._notifyPeers();
-      }, function () { R.busy = false; R.fails++; });
+      }, function () { R.busy--; R.fails++; });
   };
   Room.prototype._tick = function () {
     if (this.left) return;
@@ -182,7 +185,7 @@
     return out;
   };
   // 'connecting' | 'online' | 'trouble'; err says why (e.g. 'network' = cannot reach the server, 'p2p-timeout' = players cannot link up)
-  Room.prototype.status = function () { return { state: this.st === 'trouble' && this.rl.ok && this.rl.fails < 3 ? 'online' : this.st, error: this.err, direct: this.st === 'online', backup: this.rl.ok && this.rl.fails < 3 }; };
+  Room.prototype.status = function () { return { state: this.st === 'trouble' && this.rl.ok && this.rl.fails < 3 ? 'online' : this.st, error: this.err, direct: Object.keys(this.table).length > 0, backup: this.rl.ok && this.rl.fails < 3 }; };
   Room.prototype.onPeers = function (cb) { if (typeof cb === 'function') this.peerCbs.push(cb); this._start(); return function () {}; };
   Room.prototype.onConnection = function (cb) { if (typeof cb === 'function') this.connCbs.push(cb); return function () {}; };
   var rooms = [];
@@ -1379,8 +1382,15 @@ function netDuel(dt) {
     return;
   }
   if (!net.oppReady) { net.oppReady = true; if (S.count > 0 && !S.countRun) { S.countRun = true; banner('3', 'Get ready. You start behind your King'); } }
-  const k = Math.min(1, dt * 16);
-  B.x += (clamp(num(o.x, B.x), -ROOM, ROOM) - B.x) * k; B.y += (clamp(num(o.y, B.y), 0, 26) - B.y) * k; B.z += (clamp(num(o.z, B.z), -ROOM, ROOM) - B.z) * k;
+  const k = Math.min(1, dt * 16), tn = performance.now() / 1000, ox = num(o.x, B.x), oz = num(o.z, B.z);
+  if (!net.dp || net.dp.did !== o.did) net.dp = { did: o.did, x: ox, z: oz, t: tn, vx: 0, vz: 0 };
+  else if (ox !== net.dp.x || oz !== net.dp.z) {      // a fresh position: estimate how fast they are moving
+    const g = Math.max(.04, tn - net.dp.t), cap = v => clamp(v, -30, 30);
+    Object.assign(net.dp, { vx: g < 1 ? cap((ox - net.dp.x) / g) : 0, vz: g < 1 ? cap((oz - net.dp.z) / g) : 0, x: ox, z: oz, t: tn });
+  }
+  const lead = tn - net.dp.t < .45 ? Math.min(tn - net.dp.t, .25) : 0;
+  const tx = ox + net.dp.vx * lead, tz = oz + net.dp.vz * lead;
+  B.x += (clamp(tx, -ROOM, ROOM) - B.x) * k; B.y += (clamp(num(o.y, B.y), 0, 26) - B.y) * k; B.z += (clamp(tz, -ROOM, ROOM) - B.z) * k;
   B.yaw += wrap(num(o.w, B.yaw) - B.yaw) * k; B.pitch = clamp(num(o.p, 0), -1.5, 1.5); B.blocking = !!o.b && !!B.K.block;
   if (Array.isArray(o.ev)) for (const e of o.ev) {
     if (!e || !(e.id > net.seenEv)) continue; net.seenEv = e.id;
@@ -1577,7 +1587,7 @@ function netTick(dt) {
         : bad ? 'Having trouble connecting. Keep this open, it keeps trying. If it never works, try a different wifi or a phone hotspot (some school wifi blocks online games).'
         : (S.role === 'h' ? 'Give this code to your friend. They open this page, type it in and press Join. The match starts as soon as they arrive. You play White.' : 'Looking for the host of this match. You will play Black.')); }
   }
-  if (net.started) $('netLine').textContent = 'Match ' + S.code.toUpperCase() + ' \u00B7 ' + (opp ? 'opponent connected' : 'opponent has left or lost connection');
+  if (net.started) $('netLine').textContent = 'Match ' + S.code.toUpperCase() + ' \u00B7 ' + (opp ? 'opponent connected' + (net.room.status && net.room.status().direct === false && net.room.status().backup ? ' (backup route, a little slower)' : '') : 'opponent has left or lost connection');
   net.sendT -= dt; if (net.sendT > 0) return; net.sendT = .05;
   net.resend = (net.resend || 0) + 1; if (net.resend >= 20) { net.resend = 0; net.sent = {}; push('role', S.role); }   // re-assert everything once a second
   const inD = (S.mode === 'duel' || S.mode === 'after') && A;
