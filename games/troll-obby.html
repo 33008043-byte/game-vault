@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troll Obby</title>
+<meta name="claude:search" content="A 2D troll obby: a side-scrolling platformer obstacle course full of tricks, fake floors, floors that drop away, falling ceilings, sliding and fake spikes, reversed controls and flags that run away. Players run and jump through twelve levels with the keyboard or touch buttons while a death counter keeps score. Bright cartoon blocks in a dark arcade cabinet frame, like a troll platformer or rage game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cheeky arcade, a game that laughs at you
+   IDEA: an arcade cabinet bezel around a cartoon block world
+   PICTURE: the playable canvas itself, big, at the top
+   COLOUR and TYPE: deep plum housing, hot yellow, troll pink; Lilita One + Nunito
+   LAYOUT: title bar, game screen, HUD strip, touch pad on phones */
+:root{color-scheme:dark;--bg:#1b1530;--panel:#2a2148;--ink:#f6f1ff;--mut:#b9add9;--yel:#ffd23f;--pink:#ff4f8b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1020px;margin:0 auto;padding:16px max(3vw,12px) 28px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+h1{font:400 clamp(32px,6vw,48px)/1.05 "Lilita One",Nunito,sans-serif;margin:0;color:var(--yel);text-shadow:0 4px 0 #8a2e56}
+h1 span{color:var(--pink);text-shadow:0 4px 0 #5b1733}
+.hud{display:flex;gap:10px;flex-wrap:wrap}
+.chip{background:var(--panel);border:2px solid #3d3166;border-radius:12px;padding:6px 12px;font-weight:800;white-space:nowrap}
+.chip b{color:var(--yel);font-variant-numeric:tabular-nums}
+.cab{position:relative;background:linear-gradient(#3a2d63,#251c42);border-radius:22px;padding:12px;box-shadow:0 14px 0 #120d22,inset 0 2px 0 #5b4a92}
+.screen{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:960/520}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;background:rgba(20,12,40,.72);padding:16px}
+.ov[hidden]{display:none}
+.ov h2{font:400 clamp(28px,5vw,46px)/1.05 "Lilita One",sans-serif;margin:0;color:var(--yel)}
+.ov p{margin:0;max-width:44ch;color:var(--ink)}
+.btn{font:400 20px "Lilita One",sans-serif;background:var(--pink);color:#fff;border:0;border-radius:14px;padding:12px 26px;min-height:48px;cursor:pointer;box-shadow:0 5px 0 #8f2150}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #8f2150}
+.btn:focus-visible,.pad button:focus-visible,.link:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
+.btn.alt{background:var(--panel);box-shadow:0 5px 0 #120d22}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px;color:var(--mut);font-size:15px}
+.keys kbd{background:var(--panel);border:1px solid #4a3c7a;border-bottom-width:3px;border-radius:6px;padding:1px 7px;font:800 13px Nunito,sans-serif;color:var(--ink)}
+.link{background:none;border:0;color:var(--mut);text-decoration:underline;font:inherit;cursor:pointer;min-height:44px}
+.pad{display:none;justify-content:space-between;gap:12px;margin-top:16px;user-select:none;-webkit-user-select:none}
+.pad div{display:flex;gap:12px}
+.pad button{width:72px;height:72px;border-radius:50%;border:0;background:var(--panel);box-shadow:0 5px 0 #120d22,inset 0 2px 0 #5b4a92;touch-action:none;display:grid;place-items:center}
+.pad button.j{width:96px;height:96px;background:var(--pink);box-shadow:0 5px 0 #8f2150;font:400 20px "Lilita One",sans-serif;color:#fff}
+.pad button.on{transform:translateY(3px)}
+.pad svg{width:30px;height:30px;fill:var(--ink)}
+@media (pointer:coarse),(max-width:700px){.pad{display:flex}.keys{display:none}}
+</style>
+<div class="wrap">
+  <div class="top">
+    <h1>Troll <span>Obby</span></h1>
+    <div class="hud">
+      <div class="chip">Level <b id="lv">1</b>/<span id="lt">12</span></div>
+      <div class="chip">Deaths <b id="dc">0</b></div>
+    </div>
+  </div>
+  <div class="cab">
+    <div class="screen">
+      <canvas id="c" width="960" height="520" aria-label="Troll obby game"></canvas>
+      <div class="ov" id="start">
+        <h2>Totally fair obby</h2>
+        <p>Twelve short levels. Reach the flag. Nothing here would ever lie to you.</p>
+        <button class="btn" id="go">Play</button>
+      </div>
+      <div class="ov" id="win" hidden>
+        <h2>You beat the trolls</h2>
+        <p id="winTxt"></p>
+        <button class="btn" id="again">Play again</button>
+      </div>
+    </div>
+  </div>
+  <div class="pad" aria-label="Touch controls">
+    <div>
+      <button data-k="left" aria-label="Move left"><svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8z"/></svg></button>
+      <button data-k="right" aria-label="Move right"><svg viewBox="0 0 24 24"><path d="m9 4 9 8-9 8z"/></svg></button>
+    </div>
+    <button class="j" data-k="jump" aria-label="Jump">Jump</button>
+  </div>
+  <div class="bar">
+    <span class="keys"><kbd>A</kbd> <kbd>D</kbd> or arrows to move, <kbd>Space</kbd> to jump, <kbd>R</kbd> to restart the level</span>
+    <button class="link" id="reset">Start over from level 1</button>
+  </div>
+</div>
+
+<script>
+{
+const TS=40,COLS=24,ROWS=13,W=960,H=520;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+
+// Legend: # ground  F fake ground  C crumbles  I invisible solid  J jump pad
+// ^ spike  v ceiling spike  H hidden spike  D falling spike  G goal
+// R runaway goal  r where it runs to  X fake goal  S start
+const LEVELS=[
+ {name:"Just walk to the flag. Easy.",hint:"Some blocks are only pretending.",rows:{
+  10:"S.....................G.",
+  11:"##########FF############",
+  12:"##########..############"}},
+ {name:"Jump the spikes. Totally normal spikes.",hint:"The spikes have friends who hide. Jump early, jump twice.",rows:{
+  10:"S.....^^.H.........H..G.",
+  11:"########################",
+  12:"########################"}},
+ {name:"This bridge is very sturdy.",hint:"Keep moving. Watch the ceiling. Not every floor is a floor.",rows:{
+  1:".........DDD............",
+  10:"S......................G",
+  11:"#####CCCCCCCCC#####FF###",
+  12:"#####.........#####..###"}},
+ {name:"Use the jump pad! Trust us.",hint:"Hop over the pad. Feel around in the air near the wall.",rows:{
+  3:"......vvv...............",
+  5:"............##..........",
+  6:"............##..........",
+  7:"...........I##..........",
+  8:"............##..........",
+  9:"..........I.##..........",
+  10:"S...........##....R.H.r.",
+  11:"#######J################",
+  12:"########################"}},
+ {name:"The flag is right there.",hint:"That flag is lying. What's behind it?",rows:{
+  7:"S...........^^.......X..",
+  8:"#######################F",
+  9:"#############...........",
+  10:"#############...........",
+  11:"#############...G.......",
+  12:"########################"}},
+ {name:"Final level. No tricks. Promise.",hint:"Everything you learned, all at once. Bridges grow back.",rows:{
+  2:"...........DD...........",
+  10:"S.r......H.......^^...R.",
+  11:"#####CCCC#####.II#######",
+  12:"#####....#####...#######"}},
+ // ---- Level Devil style: P drop floor, K crusher, M sliding spike, W flying spike, f fake spike, Z reverse controls
+ {name:"Run! Floors are just suggestions.",hint:"The floor opens when you get close. Jump before you reach it.",rows:{
+  10:"S......................G",
+  11:"####PP#####PPP######PP##",
+  12:"####..#####...######..##"}},
+ {name:"Mind your head.",hint:"Get close, then back off. A ceiling that has fallen is just a step.",rows:{
+  4:"######K#####KK#####K####",
+  10:"S.....................MG",
+  11:"########################",
+  12:"########################"}},
+ {name:"Nothing weird about these spikes.",hint:"Not every spike is real. Some are just for show.",rows:{
+  10:"S....^^.....fffff...G..W",
+  11:"########################",
+  12:"########################"}},
+ {name:"Left is right.",hint:"Past the line, left goes right. And the floor near the end is shy.",rows:{
+  10:"S.....Z....^^..........G",
+  11:"###################PP###",
+  12:"###################..###"}},
+ {name:"Up we go. Carefully.",hint:"Jump past the first two blocks of the middle ledge. Something flies in at the top.",rows:{
+  3:".....................G.W",
+  4:"...................####.",
+  6:".............PP##.......",
+  7:".........###............",
+  9:"....##..................",
+  10:"S.......................",
+  11:"########################",
+  12:"########################"}},
+ {name:"Final level. For real this time.",hint:"Walk through the fake spikes, dodge the ceilings, jump the slider, hop the hole.",rows:{
+  4:"########K#######K#######",
+  10:"S........fffff......M..G",
+  11:"###PP#############PP####",
+  12:"###..#############..####"}}
+];
+const TAUNTS=["lol","Did you really trust that?","The floor is a liar.","Skill issue.","Gotcha!","Classic.","Try again, champ.","Nope.","That was on purpose. Ours.","Wow. Again?"];
+const BAD_FLAG=["That flag was fake.","Not that one.","Flags can lie too."];
+
+let save={lv:0,deaths:0};
+try{const s=JSON.parse(localStorage.getItem('trollObby')||'null');if(s&&typeof s.lv==='number')save=s}catch(e){}
+const store=()=>{try{localStorage.setItem('trollObby',JSON.stringify(save))}catch(e){}};
+
+let zoneX=null,flip=false,g,P,objs,crum,rev,hid,goal,fakes,parts,msg,msgT,state,timer,lvDeaths,shake,frame=0;
+const keys={left:false,right:false,jump:false};let jumpBuf=0,coyote=0,prevJump=false;
+
+function load(){
+  const L=LEVELS[save.lv];g=[];zoneX=null;flip=false;objs=[];fakes=[];crum={};rev={};hid={};parts=[];goal=null;let run=null;
+  for(let r=0;r<ROWS;r++){
+    const row=(L.rows[r]||'').padEnd(COLS,'.').split('');
+    row.forEach((ch,c)=>{
+      const x=c*TS,y=r*TS;
+      if(ch==='S'){P={x:x+8,y:y+10,w:24,h:30,vx:0,vy:0,face:1,ground:false,sq:0};row[c]='.'}
+      else if(ch==='G'||ch==='R'){goal={x,y,tx:x,ty:y,run:ch==='R',ran:false};row[c]='.'}
+      else if(ch==='r'){run={x,y};row[c]='.'}
+      else if('DKMW'.includes(ch)){objs.push({t:ch,x,y,vy:0,fall:false,gone:false});row[c]='.'}
+      else if(ch==='Z'){zoneX=x;row[c]='.'}
+      else if(ch==='X'){fakes.push({x,y});row[c]='.'}
+    });
+    g.push(row);
+  }
+  if(goal&&run){goal.rx=run.x;goal.ry=run.y}
+  P.dead=false;state='play';
+  if(msgT<=0||!msg)setMsg("Level "+(save.lv+1)+": "+L.name,200);
+  $('lv').textContent=save.lv+1;$('dc').textContent=save.deaths;
+}
+function setMsg(t,f){msg=t;msgT=f}
+const tile=(c,r)=>(r<0||r>=ROWS||c<0||c>=COLS)?'.':g[r][c];
+function solid(c,r){
+  if(c<0||c>=COLS)return true;if(r<0||r>=ROWS)return false;
+  const ch=g[r][c];
+  if(ch==='#'||ch==='I'||ch==='J')return true;
+  if(ch==='C'||ch==='P'){const k=c+','+r;return !(crum[k]&&crum[k].gone)}
+  return false;
+}
+const hit=(a,x,y,w,h)=>a.x<x+w&&a.x+a.w>x&&a.y<y+h&&a.y+a.h>y;
+
+function die(why){
+  if(P.dead)return;P.dead=true;state='dead';timer=55;shake=10;
+  save.deaths++;lvDeaths++;store();$('dc').textContent=save.deaths;
+  for(let i=0;i<26;i++)parts.push({x:P.x+12,y:P.y+15,vx:(Math.random()-.5)*9,vy:-Math.random()*9,l:50,c:i%2?'#ffd23f':'#ff4f8b'});
+  let t=why||TAUNTS[Math.floor(Math.random()*TAUNTS.length)];
+  if(lvDeaths>=3)t+="  Hint: "+LEVELS[save.lv].hint;
+  setMsg(t,lvDeaths>=3?260:110);
+}
+
+function moveX(){
+  P.x+=P.vx;
+  const r0=Math.floor(P.y/TS),r1=Math.floor((P.y+P.h-.01)/TS);
+  const c=P.vx>0?Math.floor((P.x+P.w-.01)/TS):Math.floor(P.x/TS);
+  for(let r=r0;r<=r1;r++)if(solid(c,r)){
+    if(tile(c,r)==='I')rev[c+','+r]=1;
+    P.x=P.vx>0?c*TS-P.w:(c+1)*TS;P.vx=0;break;
+  }
+}
+function moveY(){
+  P.y+=P.vy;P.ground=false;
+  const c0=Math.floor(P.x/TS),c1=Math.floor((P.x+P.w-.01)/TS);
+  const r=P.vy>0?Math.floor((P.y+P.h-.01)/TS):Math.floor(P.y/TS);
+  let bounce=false,hitAny=false;
+  for(let c=c0;c<=c1;c++)if(solid(c,r)){
+    hitAny=true;const ch=tile(c,r);
+    if(ch==='I')rev[c+','+r]=1;
+    if(P.vy>0){if(ch==='J')bounce=true;if(ch==='C'&&!crum[c+','+r])crum[c+','+r]={t:1,gone:false,fy:0,fv:0}}
+  }
+  if(!hitAny)return;
+  if(P.vy>0){P.y=r*TS-P.h;if(P.vy>6)P.sq=6;P.vy=0;P.ground=true;
+    if(bounce){P.vy=-19;P.ground=false;P.sq=-6;setMsg("Wheee!",60)}}
+  else{P.y=(r+1)*TS;P.vy=0}
+}
+
+function step(){
+  frame++;if(msgT>0)msgT--;if(shake>0)shake--;
+  for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.4;p.l--}
+  parts=parts.filter(p=>p.l>0);
+  // crumbling bridges, which grow back
+  for(const k in crum){const s=crum[k];s.t++;
+    if(!s.gone&&s.t>22){s.gone=true;s.fv=1}
+    if(s.gone){s.fy+=s.fv;s.fv+=.6;if(s.t>200)delete crum[k]}}
+  if(state==='dead'){if(--timer<=0){lvDeaths=lvDeaths;load()}return}
+  if(state==='done'){if(--timer<=0)nextLevel();return}
+  if(state!=='play')return;
+
+  if(zoneX!==null&&!flip&&P.x+P.w/2>zoneX){flip=true;setMsg("Controls reversed. Have fun.",150)}
+  const dir=((keys.right?1:0)-(keys.left?1:0))*(flip?-1:1);
+  P.vx+=(dir*4.2-P.vx)*.35;if(Math.abs(P.vx)<.05)P.vx=0;if(dir)P.face=dir;
+  if(keys.jump&&!prevJump)jumpBuf=8;prevJump=keys.jump;
+  if(jumpBuf>0)jumpBuf--;if(P.ground)coyote=6;else if(coyote>0)coyote--;
+  if(jumpBuf>0&&coyote>0){P.vy=-11.6;jumpBuf=0;coyote=0;P.sq=-5}
+  if(!keys.jump&&P.vy<-5)P.vy=-5;
+  P.vy=Math.min(P.vy+.6,14);
+  moveX();moveY();
+  if(P.sq>0)P.sq--;else if(P.sq<0)P.sq++;
+  if(P.y>H+30)return die();
+
+  const pcx=P.x+P.w/2,pcy=P.y+P.h/2;
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const ch=g[r][c],x=c*TS,y=r*TS;
+    if(ch==='^'&&hit(P,x+8,y+18,24,22))return die();
+    if(ch==='v'&&hit(P,x+8,y,24,22))return die();
+    if(ch==='P'){const k=c+','+r;
+      if(!crum[k]&&Math.abs(pcx-(x+20))<70&&pcy<y+10&&pcy>y-130)crum[k]={t:23,gone:false,fy:0,fv:0};}
+    if(ch==='H'){const k=c+','+r;
+      if(!hid[k]&&Math.abs(pcx-(x+20))<50&&Math.abs(pcy-(y+20))<70)hid[k]=.01;
+      if(hid[k]&&hid[k]<1)hid[k]=Math.min(1,hid[k]+.3);
+      if(hid[k]>.5&&hit(P,x+8,y+18,24,22))return die("Surprise spike!");}
+  }
+  for(const o of objs){if(o.gone)continue;
+    if(o.t==='D'){
+      if(!o.fall&&pcx>o.x-80&&pcx<o.x+40&&P.y>o.y)o.fall=true,o.vy=8;
+      if(o.fall){o.y+=o.vy;o.vy+=1;if(o.y>H)o.gone=true}
+      if(hit(P,o.x+8,o.y+4,24,28))return die("Heads up!");
+    }else if(o.t==='K'){
+      if(!o.fall&&pcx>o.x-60&&pcx<o.x+40&&P.y>o.y)o.fall=true,o.vy=10;
+      if(!o.fall)continue;
+      o.y+=o.vy;o.vy+=1;
+      if(hit(P,o.x+2,o.y,36,40))return die("Squashed!");
+      const c=Math.round(o.x/TS),rb=Math.floor((o.y+TS)/TS);
+      if(rb<ROWS&&solid(c,rb)){g[rb-1][c]='#';o.gone=true;shake=8}
+      else if(o.y>H)o.gone=true;
+    }else{
+      if(!o.fall&&Math.abs(pcx-(o.x+20))<(o.t==='M'?220:300)&&Math.abs(pcy-(o.y+20))<120)o.fall=true;
+      if(o.fall){o.x-=o.t==='M'?5:7;if(o.x<-50)o.gone=true}
+      if(o.t==='M'&&hit(P,o.x+8,o.y+18,24,22))return die("It moves?!");
+      if(o.t==='W'&&hit(P,o.x+4,o.y+12,32,16))return die("Incoming!");
+    }
+  }
+  for(const f of fakes)if(hit(P,f.x+12,f.y,18,40))return die(BAD_FLAG[Math.floor(Math.random()*BAD_FLAG.length)]);
+  if(goal){
+    if(goal.run&&!goal.ran&&Math.hypot(pcx-(goal.x+20),pcy-(goal.y+20))<120){goal.ran=true;goal.tx=goal.rx;goal.ty=goal.ry;setMsg("Nope! Catch me!",120)}
+    goal.x+=(goal.tx-goal.x)*.12;goal.y+=(goal.ty-goal.y)*.12;
+    if(Math.abs(goal.tx-goal.x)<2&&hit(P,goal.x+10,goal.y,22,40)){
+      state='done';timer=70;setMsg(["Fine. You win this one.","Okay, that one was real.","Lucky.","Hmph."][save.lv%4],80);
+      for(let i=0;i<30;i++)parts.push({x:goal.x+20,y:goal.y+10,vx:(Math.random()-.5)*8,vy:-Math.random()*8,l:60,c:['#ffd23f','#5ee38b','#6fc8ff','#ff4f8b'][i%4]});
+    }
+  }
+}
+function nextLevel(){
+  lvDeaths=0;msgT=0;
+  if(save.lv>=LEVELS.length-1){
+    state='won';$('winTxt').textContent="Total deaths: "+save.deaths+". "+(save.deaths<15?"Suspiciously good.":save.deaths<40?"Respectable suffering.":"The trolls thank you for your contribution.");
+    $('win').hidden=false;return;
+  }
+  save.lv++;store();load();
+}
+
+// ---------- drawing ----------
+const SKY=[['#7fd3ff','#d9f3ff'],['#8ab6ff','#e6ecff'],['#ffb37f','#ffe9c9'],['#9b8cff','#e5ddff'],['#5ad0b5','#d6fff3'],['#ff8fb3','#ffe3ec']];
+function block(x,y,top,crack){
+  ctx.fillStyle='#8a5a34';ctx.fillRect(x,y,TS,TS);
+  ctx.fillStyle='#a46e42';ctx.fillRect(x+3,y+3,TS-6,TS-6);
+  ctx.fillStyle='#7a4d2b';ctx.fillRect(x+8,y+16,6,5);ctx.fillRect(x+24,y+27,7,5);
+  if(top){ctx.fillStyle='#3fbf5a';ctx.fillRect(x,y,TS,10);ctx.fillStyle='#5ee38b';ctx.fillRect(x,y,TS,4);
+    ctx.fillStyle='#3fbf5a';for(let i=4;i<TS;i+=10)ctx.fillRect(x+i,y+10,4,3)}
+  if(crack){ctx.strokeStyle='rgba(60,30,10,.45)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+12,y+12);ctx.lineTo(x+18,y+22);ctx.lineTo(x+14,y+32);ctx.moveTo(x+18,y+22);ctx.lineTo(x+28,y+26);ctx.stroke()}
+}
+function spike(x,y,down,s=1){
+  ctx.save();ctx.translate(x,y);
+  for(let i=0;i<2;i++){const bx=4+i*16;ctx.beginPath();
+    if(down){ctx.moveTo(bx,0);ctx.lineTo(bx+16,0);ctx.lineTo(bx+8,22*s)}
+    else{ctx.moveTo(bx,TS);ctx.lineTo(bx+16,TS);ctx.lineTo(bx+8,TS-22*s)}
+    ctx.closePath();ctx.fillStyle='#c9cfdc';ctx.fill();ctx.strokeStyle='#5a6070';ctx.lineWidth=2;ctx.stroke()}
+  ctx.restore();
+}
+function flag(x,y){
+  ctx.fillStyle='#e8e8f0';ctx.fillRect(x+10,y-30,5,70);ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(x+12.5,y-32,5,0,7);ctx.fill();
+  const w=Math.sin(frame*.12)*4;ctx.fillStyle='#ff4f8b';ctx.beginPath();ctx.moveTo(x+15,y-26);ctx.quadraticCurveTo(x+28,y-22+w,x+40,y-16);ctx.quadraticCurveTo(x+28,y-10-w,x+15,y-6);ctx.fill();
+  ctx.fillStyle='#5a6070';ctx.fillRect(x+4,y+34,17,6);
+}
+const isBlock=ch=>'#FCJP'.includes(ch);
+function draw(){
+  const sk=SKY[save.lv%SKY.length];const gr=ctx.createLinearGradient(0,0,0,H);gr.addColorStop(0,sk[0]);gr.addColorStop(1,sk[1]);
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(255,255,255,.75)';
+  for(let i=0;i<5;i++){const cx=((i*230+frame*.25*(1+i%2))%(W+200))-100,cy=50+(i*67)%160;
+    ctx.beginPath();ctx.arc(cx,cy,24,0,7);ctx.arc(cx+28,cy-10,30,0,7);ctx.arc(cx+60,cy,22,0,7);ctx.fill()}
+  ctx.fillStyle='rgba(40,30,80,.12)';for(let i=0;i<6;i++){ctx.beginPath();ctx.moveTo(i*200-60,H);ctx.lineTo(i*200+60,H-170-(i%3)*40);ctx.lineTo(i*200+180,H);ctx.fill()}
+  if(shake)ctx.setTransform(1,0,0,1,(Math.random()-.5)*shake,(Math.random()-.5)*shake);
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const ch=g[r][c],x=c*TS,y=r*TS,top=!isBlock(tile(c,r-1));
+    if(ch==='#'||ch==='F')block(x,y,top,false);
+    else if(ch==='C'||ch==='P'){const s=crum[c+','+r],ck=ch==='C';
+      if(!s)block(x,y,top,ck);
+      else{const j=s.gone?0:(Math.random()-.5)*Math.min(4,s.t/4);ctx.globalAlpha=s.gone?Math.max(0,1-s.fy/200):1;block(x+j,y+s.fy,top,ck);ctx.globalAlpha=1}}
+    else if(ch==='f')spike(x,y,false);
+    else if(ch==='J'){block(x,y,false,false);ctx.fillStyle='#2b9e4b';ctx.fillRect(x+4,y-8,32,10);ctx.fillStyle='#5ee38b';ctx.fillRect(x+4,y-8,32,4)}
+    else if(ch==='I'&&rev[c+','+r]){ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillRect(x,y,TS,TS);ctx.setLineDash([5,4]);ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(x+1,y+1,TS-2,TS-2);ctx.setLineDash([])}
+    else if(ch==='^')spike(x,y,false);
+    else if(ch==='v')spike(x,y,true);
+    else if(ch==='H'&&hid[c+','+r])spike(x,y,false,hid[c+','+r]);
+  }
+  for(const o of objs){if(o.gone)continue;
+    if(o.t==='D')spike(o.x,o.y,true,1.3);
+    else if(o.t==='K')block(o.x,o.y,false,false);
+    else if(o.t==='M')spike(o.x,o.y,false);
+    else{ctx.beginPath();ctx.moveTo(o.x+4,o.y+20);ctx.lineTo(o.x+36,o.y+11);ctx.lineTo(o.x+36,o.y+29);ctx.closePath();ctx.fillStyle='#c9cfdc';ctx.fill();ctx.strokeStyle='#5a6070';ctx.lineWidth=2;ctx.stroke();
+      if(o.fall){ctx.fillStyle='rgba(255,255,255,.6)';ctx.fillRect(o.x+38,o.y+18,14,3)}}
+  }
+  for(const f of fakes)flag(f.x,f.y);
+  if(goal)flag(goal.x,goal.y);
+  if(!P.dead){
+    const sq=P.sq,w=P.w+sq,h=P.h-sq,x=P.x-sq/2,y=P.y+sq;
+    ctx.fillStyle='rgba(0,0,0,.18)';if(P.ground)ctx.fillRect(P.x-2,P.y+P.h-3,P.w+4,4);
+    ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.roundRect(x,y,w,h,6);ctx.fill();
+    ctx.fillStyle='#e0a91a';ctx.fillRect(x,y+h-7,w,7);
+    ctx.fillStyle='#ff4f8b';ctx.fillRect(x,y+h*.52,w,5);
+    const ex=x+w/2+P.face*4;ctx.fillStyle='#fff';ctx.fillRect(ex-8,y+7,6,8);ctx.fillRect(ex+2,y+7,6,8);
+    ctx.fillStyle='#1b1530';ctx.fillRect(ex-6+P.face,y+9,3,5);ctx.fillRect(ex+4+P.face,y+9,3,5);
+  }
+  for(const p of parts){ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,6,6)}
+  ctx.setTransform(1,0,0,1,0,0);
+  if(msgT>0&&msg){
+    ctx.font='22px "Lilita One",sans-serif';const lines=wrap(msg,W-120);
+    const bh=lines.length*28+20,bw=Math.min(W-60,Math.max(...lines.map(l=>ctx.measureText(l).width))+40);
+    ctx.globalAlpha=Math.min(1,msgT/20);ctx.fillStyle='rgba(27,21,48,.85)';ctx.beginPath();ctx.roundRect((W-bw)/2,14,bw,bh,14);ctx.fill();
+    ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='top';lines.forEach((l,i)=>ctx.fillText(l,W/2,24+i*28));ctx.globalAlpha=1;
+  }
+}
+function wrap(t,max){const out=[];let line='';for(const w of t.split(' ')){const s=line?line+' '+w:w;if(ctx.measureText(s).width>max&&line){out.push(line);line=w}else line=s}out.push(line);return out}
+if(!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h)};
+
+// ---------- input ----------
+const MAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'jump',ArrowUp:'jump',KeyW:'jump'};
+addEventListener('keydown',e=>{
+  if(MAP[e.code]){keys[MAP[e.code]]=true;e.preventDefault();if(state==='menu')begin()}
+  if(e.code==='KeyR'&&state==='play'){die("Restarting. Coward.")}
+  if((e.code==='Enter')&&state==='menu')begin();
+});
+addEventListener('keyup',e=>{if(MAP[e.code])keys[MAP[e.code]]=false});
+addEventListener('blur',()=>{keys.left=keys.right=keys.jump=false});
+document.querySelectorAll('.pad button').forEach(b=>{
+  const k=b.dataset.k,on=e=>{e.preventDefault();keys[k]=true;b.classList.add('on');if(state==='menu')begin()},off=e=>{e.preventDefault();keys[k]=false;b.classList.remove('on')};
+  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off);
+});
+function begin(){$('start').hidden=true;state='play';msgT=0;load();cv.focus()}
+$('go').addEventListener('click',begin);
+$('again').addEventListener('click',()=>{save={lv:0,deaths:0};store();$('win').hidden=true;lvDeaths=0;msgT=0;load()});
+$('reset').addEventListener('click',()=>{save={lv:0,deaths:0};store();$('win').hidden=true;lvDeaths=0;msgT=0;load()});
+
+// ---------- loop ----------
+lvDeaths=0;msgT=0;load();state='menu';
+if(save.lv>0||save.deaths>0){$('go').textContent='Continue level '+(save.lv+1)}
+let last=performance.now(),acc=0;
+function loop(t){acc+=Math.min(t-last,100);last=t;while(acc>=1000/60){step();acc-=1000/60}draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

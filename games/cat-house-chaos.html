@@ -71,7 +71,7 @@ const inp={},prevI={};
 function padState(){const o={};let gps=[];try{gps=navigator.getGamepads?navigator.getGamepads():[];}catch(e){}
  for(const g of gps){if(!g)continue;const b=i=>g.buttons[i]&&g.buttons[i].pressed;const ax=g.axes[0]||0,ay=g.axes[1]||0;
   o.left=o.left||b(14)||ax<-0.4;o.right=o.right||b(15)||ax>0.4;o.up=o.up||b(12)||ay<-0.5;o.down=o.down||b(13)||ay>0.5;o.jump=o.jump||b(0)||b(1);o.run=o.run||b(2)||b(3)||b(5)||b(7);o.start=o.start||b(9);}return o;}
-function pollInput(){const p=padState();for(const a of ACTS){const c=!!(keys[a]||touchK[a]||p[a]);inp[a]=c;inp[a+'P']=c&&!prevI[a];prevI[a]=c;}}
+function pollInput(){const p=padState();for(const a of ACTS){const c=!!(keys[a]||touchK[a]||p[a]||(a==='jump'&&(keys.up||touchK.up||p.up)));inp[a]=c;inp[a+'P']=c&&!prevI[a];prevI[a]=c;}}
 
 // ================= AUDIO =================
 let AC=null,MS,MG,SG,NB,muted=false;const PW={};
@@ -875,7 +875,7 @@ function drawTitle(){drawBackdrop();R('rgba(24,10,34,0.42)',0,0,W,H);
   txt(h==='bro'?'BRO':'ADAM',x,148,sel?(h==='bro'?'#7cc8ff':'#ffa040'):'#9a8aa0',1,'#000',1);if(sel){R('#ffd23a',x-2,106+bob,5,1);R('#ffd23a',x-1,107+bob,3,1);R('#ffd23a',x,108+bob,1,1);}});
  txt(G.menu===1?'SLIGHTLY HIGHER JUMPS':'BALANCED ALL-ROUNDER',160,156,'#e8d8f0',1,'#000',1);
  if((G.t>>5)%2)txt('PRESS START / ENTER',160,166,'#ffffff',1,'#000',1);
- txt('ARROWS MOVE  X JUMP  Z RUN/THROW  M MUTE  C CRT',160,177,'#c8b8d8',1,'#000',1);txt('TOP '+pad(G.top,6),160,185,'#ffd23a',1,'#000',1);}
+ txt('ARROWS MOVE  UP/X JUMP  Z RUN/THROW  M MUTE',160,177,'#c8b8d8',1,'#000',1);txt('TOP '+pad(G.top,6),160,185,'#ffd23a',1,'#000',1);}
 function drawIntro(){R('#0c0812',0,0,W,H);const th=THEMES[M.theme];txt('ROOM '+M.id,160,46,'#fff',3,'#3a1a4a',1);txt(th.name,160,68,'#ffb040',2,'#3a1a0a',1);
  ctx.drawImage(heroSpr(G.hero,G.pForm,G.pBig,'stand'),136,96-(G.pBig?8:0));txt('X  '+G.lives,166,104,'#fff',2,null,0);
  txt(M.tip,160,140,'#c8b8d8',1,'#000',1);if(G.cp)txt('CONTINUING FROM CHECKPOINT',160,152,'#7cf',1,'#000',1);}
@@ -887,7 +887,7 @@ function drawEnd(){drawBackdrop();R('rgba(24,10,34,0.5)',0,0,W,H);txt('THE END',
 // ================= MAIN LOOP =================
 function update(){pollInput();G.t++;musicTick();
  switch(G.state){
-  case 'title':if(inp.leftP||inp.upP){G.menu=0;sfx('tick');}if(inp.rightP||inp.downP){G.menu=1;sfx('tick');}if(inp.startP||inp.jumpP||G.click){G.click=false;G.hero=G.menu?'bro':'adam';startGame();}break;
+  case 'title':if(inp.leftP||inp.upP){G.menu=0;sfx('tick');}if(inp.rightP||inp.downP){G.menu=1;sfx('tick');}if(inp.startP||(inp.jumpP&&!inp.up)||G.click){G.click=false;G.hero=G.menu?'bro':'adam';startGame();}break;
   case 'intro':G.it++;if(G.it>150||(G.it>30&&(inp.startP||inp.jumpP))){G.state='play';playMusic(M.music,M.mspeed);}break;
   case 'play':updPlay();break;
   case 'clear':updClear();break;

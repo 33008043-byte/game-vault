@@ -13,7 +13,7 @@
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hint">Space / ↑ / Click / Tap = jump · hold to chain jumps · Esc = menu · P = pause · R = restart · H = hitboxes</div>
+<div id="hint">Space / ↑ / Click / Tap = jump (hold = fly in ship mode, tap orbs in mid-air) · Esc = menu · P = pause · R = restart · H = hitboxes</div>
 <script>
 'use strict';
 
@@ -29,6 +29,11 @@ const SOLID_INSET= 8;       // player's inner hitbox inset used for "crash into 
 const SPIKE_HB   = 0.35;    // spike hitbox = 35% of its visual size, centred
 const DT         = 1/240;   // fixed physics step
 const BUFFER_TIME= 0.10;    // a tap slightly before landing still jumps
+const PAD_V      = 990;     // jump pad launch -> apex ≈ 4.5 blocks
+const ORB_R      = 0.5*U;   // how close you must be to an orb to use it
+const SHIP_ACC   = 1700;    // ship: hold = accelerate up, release = accelerate down
+const SHIP_VMAX  = 430;
+const BUCKET     = 4*U;     // spatial grid for collision lookups
 
 const LEVELS = [
   { id:'first-steps', name:'First Steps', diff:'Easy', stars:1, hue:195, speed:420,
@@ -96,68 +101,210 @@ const LEVELS = [
       c+=8; row(c,2); c+=6; row(c,3); c+=14;
       return c;
     }},
+  { id:'bounce-house', name:'Bounce House', diff:'Normal', stars:2, hue:45, speed:420, tag:'Jump pads & orbs',
+    build({spike,row,block,pad,orb}){
+      let c = 14;
+      spike(c); c+=9;
+      pad(c); row(c+1,5); c+=15;
+      pad(c); row(c+1,6); c+=16;
+      pad(c); block(c+4,0,8,3); spike(c+9,3); c+=12; c+=8;
+      row(c,6); orb(c+2.5,2); c+=14;
+      row(c,10); orb(c+2.5,2); orb(c+6.5,2); c+=18;
+      pad(c); row(c+1,11); orb(c+6,2.5); c+=19;
+      row(c,14); orb(c+2.5,2); orb(c+6.5,2.5); orb(c+10.5,2); c+=22;
+      spike(c); c+=7; row(c,2); c+=9;
+      pad(c); block(c+5,0,6,2); c+=11; c+=8; row(c,3); c+=12;
+      return c;
+    }},
+  { id:'upside-down', name:'Upside Down', diff:'Hard', stars:3, hue:170, speed:420, ceil:8, tag:'Gravity flips',
+    build({spike,row,block,pad,orb,portal,spikeDown,rowDown}){
+      let c = 14;
+      spike(c); c+=9; row(c,2); c+=10;
+      portal(c,'grav-flip',1.5); c+=9;
+      spikeDown(c); c+=9; rowDown(c,2); c+=10; rowDown(c,3); c+=11;
+      block(c,6,5,2); c+=5; c+=6;
+      rowDown(c,2); c+=10;
+      portal(c,'grav-normal',6.5); c+=9;
+      spike(c); c+=8; row(c,3); c+=11;
+      pad(c,'blue'); row(c+1,10); c+=13;
+      rowDown(c,2); c+=9;
+      orb(c+2.5,5,'blue'); rowDown(c+2,9); c+=13;
+      spike(c); c+=8; row(c,2); c+=10;
+      row(c,4); orb(c+2,2,'blue'); rowDown(c+8,2); c+=14;
+      rowDown(c,3); c+=10;
+      portal(c,'grav-normal',6.5); c+=9;
+      row(c,3); c+=10; spike(c); c+=12;
+      return c;
+    }},
+  { id:'sky-glide', name:'Sky Glide', diff:'Hard', stars:3, hue:130, speed:420, ceil:8, tag:'Ship mode',
+    build({spike,row,block,portal,spikeDown,rowDown}){
+      let c = 12;
+      spike(c); c+=8;
+      portal(c,'ship',1.5); c+=4;
+      row(c,70);                       // floor is spiky for the whole flight
+      block(c+5,0,2,4); block(c+12,4,2,4); block(c+19,0,2,4); block(c+26,4,2,4);
+      block(c+33,0,12,2); block(c+33,5,12,3);          // tunnel
+      block(c+48,0,2,3); block(c+48,6,2,2);
+      block(c+54,0,2,5); block(c+60,3,2,5); c+=70;
+      portal(c,'cube',1.5); c+=8;
+      spike(c); c+=8; row(c,2); c+=9; row(c,3); c+=11;
+      portal(c,'ship',1.5); c+=4;
+      row(c,60); rowDown(c,60);
+      block(c+6,0,3,3); block(c+13,5,3,3); block(c+20,0,3,3); block(c+27,5,3,3);
+      block(c+34,0,10,3); block(c+34,6,10,2);
+      block(c+48,2,3,4); c+=60;
+      portal(c,'cube',1.5); c+=8;
+      row(c,2); c+=9; spike(c); c+=12;
+      return c;
+    }},
+  { id:'gauntlet', name:'Gauntlet', diff:'Insane', stars:4, hue:300, speed:340, ceil:8, tag:'Speed portals + everything',
+    build({spike,row,block,pad,orb,portal,spikeDown,rowDown}){
+      let c = 14;
+      spike(c); c+=7; row(c,2); c+=8;
+      pad(c); row(c+1,5); c+=12;
+      portal(c,'speed',1.5,420); c+=6;
+      row(c,3); c+=10; row(c,8); orb(c+3.5,2); c+=14;
+      portal(c,'speed',1.5,520); c+=6;
+      spike(c); c+=8; row(c,2); c+=9; row(c,3); c+=12;
+      portal(c,'grav-flip',1.5); c+=10;
+      rowDown(c,2); c+=10; rowDown(c,3); c+=12;
+      portal(c,'grav-normal',6.5); c+=10;
+      portal(c,'ship',1.5); c+=4;
+      row(c,50); rowDown(c,50);
+      block(c+6,0,3,4); block(c+14,4,3,3); block(c+22,0,3,4); block(c+30,0,10,2); block(c+30,5,10,2);
+      c+=50;
+      portal(c,'cube',1.5); c+=4;
+      portal(c,'speed',1.5,620); c+=8;
+      spike(c); c+=10; row(c,2); c+=11; row(c,3); c+=12;
+      pad(c); row(c+1,8); c+=16;
+      row(c,3); c+=14;
+      return c;
+    }},
 ];
 
 function buildLevel(def){
-  const blocks = [], spikes = [];
-  const block = (x,y,w,h) => blocks.push({x:x*U, y:y*U, w:w*U, h:h*U});
-  const spike = (x,y=0) => {
-    const s = {x:x*U, y:y*U, w:U, h:U};
+  const blocks = [], spikes = [], pads = [], orbs = [], portals = [];
+  const ceilB = def.ceil || Infinity;
+  let nid = 0;
+  const block = (x,y,w,h) => blocks.push({t:'b', x:x*U, y:y*U, w:w*U, h:h*U});
+  const spike = (x,y=0,flip=false) => {
+    const s = {t:'s', x:x*U, y:y*U, w:U, h:U, flip};
     const hw = U*SPIKE_HB, hh = U*SPIKE_HB;
     s.hb = {x:s.x+(U-hw)/2, y:s.y+(U-hh)/2, w:hw, h:hh};
     spikes.push(s);
   };
   const row = (x,n,y=0) => { for(let i=0;i<n;i++) spike(x+i,y); };
-  const end = def.build({block, spike, row});
-  return {blocks, spikes, endX:end*U, speed:def.speed || SPEED};
+  const spikeDown = (x,y=ceilB-1) => spike(x,y,true);
+  const rowDown = (x,n,y=ceilB-1) => { for(let i=0;i<n;i++) spike(x+i,y,true); };
+  // pad sits on a surface at height y (blocks); down=true hangs it from a surface above
+  const pad = (x,kind='yellow',y=0,down=false) => pads.push({t:'pad', id:nid++, kind, down, x:x*U, w:U, h:12, y: down ? y*U-12 : y*U});
+  const orb = (x,y,kind='yellow') => orbs.push({t:'orb', id:nid++, kind, x:x*U, w:U, cx:(x+0.5)*U, cy:(y+0.5)*U});
+  const portal = (x,kind,y=1.5,val=0) => portals.push({t:'portal', kind, val, x:x*U, w:U, cy:y*U});
+  const end = def.build({block, spike, row, spikeDown, rowDown, pad, orb, portal});
+  const L = {blocks, spikes, pads, orbs, portals, endX:end*U, speed:def.speed || SPEED,
+             ceil: ceilB === Infinity ? Infinity : ceilB*U, grid:new Map()};
+  for(const o of [...blocks, ...spikes, ...pads, ...orbs, ...portals]){
+    for(let b=Math.floor(o.x/BUCKET); b<=Math.floor((o.x+o.w)/BUCKET); b++){
+      if(!L.grid.has(b)) L.grid.set(b, []);
+      L.grid.get(b).push(o);
+    }
+  }
+  return L;
 }
 
-function newPlayer(){ return {x:0, y:0, vy:0, grounded:true, angle:0, vis:0}; }
+let STAMP = 0;
+function near(L, x0, x1){
+  const out = [], s = ++STAMP;
+  for(let b=Math.floor((x0-U)/BUCKET); b<=Math.floor((x1+U)/BUCKET); b++){
+    const arr = L.grid.get(b); if(!arr) continue;
+    for(const o of arr) if(o._s !== s){ o._s = s; out.push(o); }
+  }
+  return out;
+}
+
+function newPlayer(L){
+  return {x:0, y:0, vy:0, grounded:true, angle:0, vis:0, grav:1, mode:'cube',
+          speed: L ? L.speed : SPEED, used:new Set()};
+}
+const clampN = (v,a,b) => v < a ? a : v > b ? b : v;
 
 // Advances the player one fixed step. inp = {held:bool, buffer:seconds}.
-// Returns an events object {jump, land, die}.
 function stepPlayer(p, L, inp){
-  const ev = {jump:false, land:false, die:false};
-  const prevY = p.y, wasGrounded = p.grounded;
+  const ev = {jump:false, land:false, die:false, portal:null, pad:false, orb:false};
+  const prevY = p.y, prevX = p.x, wasGrounded = p.grounded;
   if(inp.buffer > 0) inp.buffer -= DT;
+  const cube = p.mode === 'cube';
 
   // Fixed-height jump (holding the button re-jumps the instant we touch down)
-  if(p.grounded && (inp.held || inp.buffer > 0)){
-    p.vy = JUMP_V; p.grounded = false; inp.buffer = 0; ev.jump = true;
+  if(cube && p.grounded && (inp.held || inp.buffer > 0)){
+    p.vy = JUMP_V*p.grav; p.grounded = false; inp.buffer = 0; ev.jump = true;
   }
+  if(cube) p.vy -= GRAVITY*p.grav*DT;
+  else p.vy = clampN(p.vy + (inp.held ? SHIP_ACC : -SHIP_ACC)*DT, -SHIP_VMAX, SHIP_VMAX);
 
-  p.vy -= GRAVITY*DT;
-  p.x  += (L.speed || SPEED)*DT;
-  p.y  += p.vy*DT;
+  p.x += p.speed*DT;
+  p.y += p.vy*DT;
 
   let grounded = false;
-  if(p.y <= 0){ p.y = 0; if(p.vy < 0) p.vy = 0; grounded = true; }
+  if(p.y <= 0){ p.y = 0; if(p.vy < 0) p.vy = 0; if(cube && p.grav === 1) grounded = true; }
+  if(p.y + U >= L.ceil){ p.y = L.ceil - U; if(p.vy > 0) p.vy = 0; if(cube && p.grav === -1) grounded = true; }
 
   const x0 = p.x, x1 = p.x + U;
-  // Landing on block tops (generous step tolerance)
-  for(const b of L.blocks){
-    if(b.x >= x1 || b.x + b.w <= x0) continue;
-    const top = b.y + b.h;
-    if(p.y < top && p.y + U > b.y && p.vy <= 0 && prevY >= top - STEP_TOL){
-      p.y = top; p.vy = 0; grounded = true;
+  const objs = near(L, x0, x1);
+  // Landing on block surfaces (generous step tolerance). Cube lands on the side gravity pulls it to;
+  // the ship can slide along both tops and undersides.
+  for(const b of objs){
+    if(b.t !== 'b' || b.x >= x1 || b.x + b.w <= x0) continue;
+    const top = b.y + b.h, bot = b.y;
+    if(p.y < top && p.y + U > bot){
+      if((!cube || p.grav === 1) && p.vy <= 0 && prevY >= top - STEP_TOL){ p.y = top; p.vy = 0; if(cube) grounded = true; }
+      else if((!cube || p.grav === -1) && p.vy >= 0 && prevY + U <= bot + STEP_TOL){ p.y = bot - U; p.vy = 0; if(cube) grounded = true; }
+    }
+  }
+  // Pads, orbs, portals
+  for(const o of objs){
+    if(o.t === 'pad'){
+      if(p.used.has(o.id) || !cube) continue;
+      if(o.x+4 < x1 && o.x+o.w-4 > x0 && o.y < p.y+U && o.y+o.h > p.y){
+        p.used.add(o.id); grounded = false; ev.pad = true;
+        if(o.kind === 'blue'){ p.grav = -p.grav; p.vy = -p.grav*PAD_V*0.45; }   // flip, then shove toward the new 'down'
+        else p.vy = p.grav*PAD_V;
+      }
+    } else if(o.t === 'orb'){
+      if(p.used.has(o.id) || !cube || !(inp.held || inp.buffer > 0)) continue;
+      const nx = clampN(o.cx, x0, x1), ny = clampN(o.cy, p.y, p.y+U);
+      if((nx-o.cx)**2 + (ny-o.cy)**2 <= ORB_R*ORB_R){
+        p.used.add(o.id); inp.buffer = 0; grounded = false; ev.orb = true;
+        if(o.kind === 'blue'){ p.grav = -p.grav; p.vy = -p.grav*JUMP_V*0.5; }
+        else p.vy = p.grav*JUMP_V;
+      }
+    } else if(o.t === 'portal'){
+      const px = o.x + U/2;
+      if(prevX + U/2 < px && p.x + U/2 >= px){
+        ev.portal = o.kind;
+        if(o.kind === 'grav-flip' && p.grav === 1){ p.grav = -1; p.vy *= 0.5; grounded = false; }
+        else if(o.kind === 'grav-normal' && p.grav === -1){ p.grav = 1; p.vy *= 0.5; grounded = false; }
+        else if(o.kind === 'ship'){ p.mode = 'ship'; p.grav = 1; grounded = false; }
+        else if(o.kind === 'cube'){ p.mode = 'cube'; p.angle = Math.round(p.angle/90)*90; }
+        else if(o.kind === 'speed') p.speed = o.val;
+      }
     }
   }
   // Crashing into a block face (inner hitbox so corner grazes are forgiven)
   const ix0 = x0+SOLID_INSET, ix1 = x1-SOLID_INSET, iy0 = p.y+SOLID_INSET, iy1 = p.y+U-SOLID_INSET;
-  for(const b of L.blocks){
-    if(b.x < ix1 && b.x+b.w > ix0 && b.y < iy1 && b.y+b.h > iy0){ ev.die = true; break; }
-  }
-  // Spikes: full player box vs small inner spike hitbox
-  if(!ev.die){
-    for(const s of L.spikes){
-      const h = s.hb;
+  for(const o of objs){
+    if(o.t === 'b' && o.x < ix1 && o.x+o.w > ix0 && o.y < iy1 && o.y+o.h > iy0){ ev.die = true; break; }
+    if(o.t === 's'){
+      const h = o.hb;
       if(h.x < x1 && h.x+h.w > x0 && h.y < p.y+U && h.y+h.h > p.y){ ev.die = true; break; }
     }
   }
 
   p.grounded = grounded;
-  if(!grounded) p.angle += ROT_SPEED*DT;
-  else if(!wasGrounded){ p.angle = Math.round(p.angle/90)*90; ev.land = true; }
+  if(p.mode === 'cube'){
+    if(!grounded) p.angle += ROT_SPEED*p.grav*DT;
+    else if(!wasGrounded){ p.angle = Math.round(p.angle/90)*90; ev.land = true; }
+  }
   return ev;
 }
 // PHYSICS-END =================================================================
@@ -168,7 +315,7 @@ const ctx = canvas.getContext('2d');
 let mode = 'menu';                 // 'menu' | 'play'
 let levelIdx = 0, selIdx = 0;
 let L = buildLevel(LEVELS[0]);
-let p = newPlayer();
+let p = newPlayer(L);
 const inp = {held:false, buffer:0};
 let attempt = 1, best = 0;
 let dead = false, deadTimer = 0;
@@ -223,7 +370,7 @@ function toMenu(){
 }
 function respawn(){
   attempt++;
-  p = newPlayer();
+  p = newPlayer(L);
   dead = false; inp.buffer = 0;
   camX = p.x - vw*0.3; camY = 0;
 }
@@ -253,6 +400,8 @@ function menuKey(code){
   const n = LEVELS.length;
   if(code === 'ArrowRight' || code === 'KeyD') selIdx = (selIdx+1) % n;
   else if(code === 'ArrowLeft' || code === 'KeyA') selIdx = (selIdx-1+n) % n;
+  else if(code === 'ArrowDown' || code === 'KeyS') selIdx = (selIdx+4) % n;
+  else if(code === 'ArrowUp' || code === 'KeyW') selIdx = (selIdx-4+n) % n;
   else if(code === 'Enter' || code === 'Space') startLevel(selIdx);
   else if(/^Digit[1-9]$/.test(code)){ const k = +code.slice(5)-1; if(k < n) startLevel(k); }
 }
@@ -316,11 +465,18 @@ function update(dt){
         for(let i=0;i<6;i++) particles.push({x:p.x+Math.random()*U,y:p.y+2,vx:-60-Math.random()*120,
           vy:40+Math.random()*120,life:0.3,max:0.3,size:3+Math.random()*3,color:'#ffffff',g:600});
       }
-      if(p.grounded){
+      if(p.mode === 'ship'){
+        dustTimer -= dt;
+        if(dustTimer <= 0){
+          dustTimer = 0.02;
+          particles.push({x:p.x+2,y:p.y+14+Math.random()*6,vx:-80-Math.random()*60,vy:(Math.random()-0.5)*40,
+            life:0.4,max:0.4,size:3+Math.random()*4,color:Math.random()<0.5?'#ff3d8b':'#ffd23d',g:0});
+        }
+      } else if(p.grounded){
         dustTimer -= dt;
         if(dustTimer <= 0){
           dustTimer = 0.035;
-          particles.push({x:p.x+2,y:p.y+2+Math.random()*4,vx:-40-Math.random()*60,vy:20+Math.random()*50,
+          particles.push({x:p.x+2,y:(p.grav===1?p.y+2:p.y+U-6)+Math.random()*4,vx:-40-Math.random()*60,vy:(20+Math.random()*50)*p.grav,
             life:0.35,max:0.35,size:3+Math.random()*3,color:'#b8ff3d',g:0});
         }
       }
@@ -335,7 +491,7 @@ function update(dt){
     }
     camX = p.x - vw*0.3;
   }
-  const targetY = Math.max(0, p.y - vh*0.32);
+  const targetY = isFinite(L.ceil) ? 0 : Math.max(0, p.y - vh*0.32);
   camY += (targetY - camY)*Math.min(1, dt*6);
 
   // visual rotation: follows physics angle in air, eases into the snap on ground
@@ -416,6 +572,18 @@ function render(){
   ctx.shadowColor = '#fff'; ctx.shadowBlur = 10;
   ctx.fillStyle = '#fff'; ctx.fillRect(0, gy-1.5, vw, 3);
   ctx.shadowBlur = 0;
+  // ceiling (gravity / ship levels)
+  if(isFinite(L.ceil)){
+    const cyS = SY(L.ceil);
+    const cg = ctx.createLinearGradient(0,0,0,cyS);
+    cg.addColorStop(0, `hsl(${hue},70%,7%)`); cg.addColorStop(1, `hsl(${hue},65%,20%)`);
+    ctx.fillStyle = cg; ctx.fillRect(0, -40, vw, cyS+40);
+    ctx.strokeStyle = `hsla(${hue},70%,70%,0.12)`; ctx.lineWidth = 2;
+    for(let i=gi0; i<gi0+Math.ceil(vw/GT)+2; i++) ctx.strokeRect(i*GT - camX + 4, cyS-GT+2, GT-8, GT-8);
+    ctx.shadowColor = '#fff'; ctx.shadowBlur = 10;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, cyS-1.5, vw, 3);
+    ctx.shadowBlur = 0;
+  }
 
   // blocks
   for(const b of L.blocks){
@@ -433,9 +601,65 @@ function render(){
     const x = SX(s.x), y = SY(s.y+s.h);
     const sg = ctx.createLinearGradient(0,y,0,y+U);
     sg.addColorStop(0, `hsl(${hue},40%,35%)`); sg.addColorStop(1, '#05050c');
-    ctx.beginPath(); ctx.moveTo(x+1, y+U); ctx.lineTo(x+U/2, y+1); ctx.lineTo(x+U-1, y+U); ctx.closePath();
-    ctx.fillStyle = sg; ctx.fill();
+    ctx.beginPath();
+    if(s.flip){ ctx.moveTo(x+1, y); ctx.lineTo(x+U/2, y+U-1); ctx.lineTo(x+U-1, y); }
+    else      { ctx.moveTo(x+1, y+U); ctx.lineTo(x+U/2, y+1); ctx.lineTo(x+U-1, y+U); }
+    ctx.closePath();
+    if(s.flip){ const fg = ctx.createLinearGradient(0,y,0,y+U); fg.addColorStop(0,'#05050c'); fg.addColorStop(1,`hsl(${hue},40%,35%)`); ctx.fillStyle = fg; }
+    else ctx.fillStyle = sg;
+    ctx.fill();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.lineJoin = 'miter'; ctx.stroke();
+  }
+
+  const tNow = performance.now()/1000;
+  // jump pads
+  for(const o of L.pads){
+    if(o.x+o.w < camX-20 || o.x > camX+vw+20) continue;
+    const col = o.kind === 'blue' ? '#3dc8ff' : '#ffd23d';
+    const x = SX(o.x), base = o.down ? SY(o.y+o.h) : SY(o.y);
+    const used = p.used.has(o.id);
+    ctx.save(); ctx.globalAlpha = used ? 0.45 : 1;
+    ctx.shadowColor = col; ctx.shadowBlur = 16; ctx.fillStyle = col;
+    ctx.beginPath();
+    if(o.down) ctx.ellipse(x+U/2, base, U*0.42, 10, 0, 0, Math.PI);
+    else       ctx.ellipse(x+U/2, base, U*0.42, 10, 0, Math.PI, 0);
+    ctx.fill(); ctx.restore();
+  }
+  // jump orbs
+  for(const o of L.orbs){
+    if(o.cx < camX-40 || o.cx > camX+vw+40) continue;
+    const col = o.kind === 'blue' ? '#3dc8ff' : '#ffd23d';
+    const used = p.used.has(o.id);
+    const x = SX(o.cx), y = SY(o.cy), pulse = 1 + 0.08*Math.sin(tNow*8 + o.cx);
+    ctx.save(); ctx.globalAlpha = used ? 0.3 : 1;
+    ctx.shadowColor = col; ctx.shadowBlur = 20;
+    ctx.strokeStyle = col; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(x, y, 15*pulse, 0, Math.PI*2); ctx.stroke();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  // portals
+  const PCOL = {'grav-flip':'#ffd23d', 'grav-normal':'#3dc8ff', 'ship':'#ff5ad1', 'cube':'#5dff8a', 'speed':'#ff9a3d'};
+  for(const o of L.portals){
+    if(o.x+o.w < camX-40 || o.x > camX+vw+40) continue;
+    const col = PCOL[o.kind], x = SX(o.x+U/2), y = SY(o.cy);
+    ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 22;
+    if(o.kind === 'speed'){
+      const n = o.val <= 340 ? 1 : o.val <= 420 ? 2 : o.val <= 520 ? 3 : 4;
+      ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.lineJoin = 'round';
+      for(let k=0;k<n;k++){
+        const ox = x - (n-1)*7 + k*14;
+        ctx.beginPath(); ctx.moveTo(ox-8, y-22); ctx.lineTo(ox+6, y); ctx.lineTo(ox-8, y+22); ctx.stroke();
+      }
+    } else {
+      ctx.strokeStyle = col; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.ellipse(x, y, 14, 58, 0, 0, Math.PI*2); ctx.stroke();
+      ctx.globalAlpha = 0.25; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '800 18px system-ui,sans-serif';
+      ctx.fillText({'grav-flip':'↑', 'grav-normal':'↓', 'ship':'✈', 'cube':'■'}[o.kind], x, y);
+    }
+    ctx.restore();
   }
 
   // particles
@@ -456,6 +680,18 @@ function render(){
     const cx = SX(p.x+U/2), cy = SY(p.y+U/2);
     ctx.save();
     ctx.translate(cx, cy);
+    if(p.mode === 'ship'){
+      // tilt with vertical speed (screen y is flipped)
+      ctx.rotate(-Math.atan2(p.vy, p.speed)*0.9);
+      ctx.shadowColor = '#ff3d8b'; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.moveTo(-22, 4); ctx.lineTo(24, 6); ctx.lineTo(14, 18); ctx.lineTo(-20, 18); ctx.closePath();
+      ctx.fillStyle = '#b8ff3d'; ctx.fill(); ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#140010'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = '#ff3d8b'; ctx.fillRect(-12, -14, 22, 20);
+      ctx.strokeRect(-12, -14, 22, 20);
+      ctx.fillStyle = '#140010'; ctx.fillRect(-3, -7, 6, 6);
+      ctx.restore();
+    } else {
     ctx.rotate(p.vis*Math.PI/180);          // positive = clockwise on screen
     ctx.shadowColor = '#ff3d8b'; ctx.shadowBlur = 14;
     ctx.fillStyle = '#ff3d8b'; ctx.fillRect(-U/2, -U/2, U, U);
@@ -465,6 +701,7 @@ function render(){
     ctx.fillStyle = '#b8ff3d'; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke();
     ctx.fillStyle = '#140010'; ctx.fillRect(-3.5,-3.5,7,7);
     ctx.restore();
+    }
   }
 
   // debug hitboxes
@@ -535,12 +772,13 @@ function renderMenu(){
     ctx.fillStyle = `hsla(${hue},80%,65%,${0.025+0.06*h})`;
     ctx.fillRect(i*T - off + 12, groundSY - (j+1)*T + 12, T-24, T-24);
   }
-  // ground strip
-  ctx.fillStyle = `hsl(${hue},65%,14%)`; ctx.fillRect(0, groundSY+40, vw, vh);
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, groundSY+39, vw, 3);
+  // ground strip (low, below the cards)
+  const mg = vh - 56;
+  ctx.fillStyle = `hsl(${hue},65%,14%)`; ctx.fillRect(0, mg, vw, vh);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, mg-1, vw, 3);
   // a cube hopping along the ground
-  const t = menuScroll/140, ph = (t % 0.9)/0.9, hop = Math.max(0, Math.sin(ph*Math.PI))*70;
-  ctx.save(); ctx.translate(vw*0.18, groundSY+19-hop); ctx.rotate(ph*Math.PI);
+  const t = menuScroll/140, ph = (t % 0.9)/0.9, hop = Math.max(0, Math.sin(ph*Math.PI))*60;
+  ctx.save(); ctx.translate(vw*0.1, mg-20-hop); ctx.rotate(ph*Math.PI);
   ctx.fillStyle = '#ff3d8b'; ctx.fillRect(-20,-20,40,40);
   ctx.strokeStyle = '#140010'; ctx.lineWidth = 3; ctx.strokeRect(-18.5,-18.5,37,37);
   ctx.beginPath(); ctx.moveTo(0,-13); ctx.lineTo(13,0); ctx.lineTo(0,13); ctx.lineTo(-13,0); ctx.closePath();
@@ -549,51 +787,54 @@ function renderMenu(){
 
   // title
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = '900 64px system-ui,-apple-system,Segoe UI,sans-serif';
+  ctx.font = '900 52px system-ui,-apple-system,Segoe UI,sans-serif';
   ctx.shadowColor = '#ff3d8b'; ctx.shadowBlur = 26; ctx.fillStyle = '#fff';
-  ctx.fillText('NEON HOP', vw/2, vh*0.15);
+  ctx.fillText('NEON HOP', vw/2, 50);
   ctx.shadowBlur = 0;
-  ctx.font = '600 17px system-ui,sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.8)';
-  ctx.fillText('Choose a level', vw/2, vh*0.15+46);
+  ctx.font = '600 15px system-ui,sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.fillText('Choose a level', vw/2, 88);
 
-  // cards
-  const n = LEVELS.length, gap = 18;
-  const cw = Math.min(200, (vw - 60 - gap*(n-1))/n), ch = 170;
-  const x0 = (vw - (cw*n + gap*(n-1)))/2, y0 = vh*0.33;
+  // cards: 2 rows of 4
+  const n = LEVELS.length, cols = 4, gap = 16;
+  const cw = Math.min(200, (vw - 50 - gap*(cols-1))/cols), ch = 158;
+  const x0 = (vw - (cw*cols + gap*(cols-1)))/2, y0 = 112;
   cardRects = [];
   LEVELS.forEach((lv, i) => {
     const sel = i === selIdx;
-    const x = x0 + i*(cw+gap), y = y0 - (sel ? 8 : 0);
+    const col = i % cols, rowI = Math.floor(i / cols);
+    const x = x0 + col*(cw+gap), y = y0 + rowI*(ch+gap) - (sel ? 5 : 0);
     cardRects.push({x, y, w:cw, h:ch, i});
     const b = bests[lv.id] || 0;
-    ctx.fillStyle = sel ? 'rgba(10,10,28,0.85)' : 'rgba(10,10,28,0.62)';
+    ctx.fillStyle = sel ? 'rgba(10,10,28,0.88)' : 'rgba(10,10,28,0.62)';
     roundRect(x, y, cw, ch, 14); ctx.fill();
     ctx.lineWidth = sel ? 3 : 1.5;
     ctx.strokeStyle = sel ? '#fff' : `hsla(${lv.hue},90%,70%,0.6)`;
     roundRect(x, y, cw, ch, 14); ctx.stroke();
-    // colour swatch strip
-    ctx.fillStyle = `hsl(${lv.hue},85%,60%)`; roundRect(x+14, y+14, cw-28, 6, 3); ctx.fill();
+    ctx.fillStyle = `hsl(${lv.hue},85%,60%)`; roundRect(x+14, y+12, cw-28, 5, 3); ctx.fill();
     ctx.textAlign = 'left'; ctx.fillStyle = '#fff';
-    ctx.font = '800 19px system-ui,sans-serif'; ctx.fillText(lv.name, x+14, y+42);
+    ctx.font = '800 18px system-ui,sans-serif'; ctx.fillText(lv.name, x+14, y+36);
     ctx.font = '700 13px system-ui,sans-serif'; ctx.fillStyle = DIFF_COLORS[lv.diff] || '#fff';
-    ctx.fillText(lv.diff, x+14, y+66);
+    ctx.fillText(lv.diff, x+14, y+58);
     const dw = ctx.measureText(lv.diff).width + 10;
     for(let k=0; k<4; k++){
       ctx.globalAlpha = k < lv.stars ? 1 : 0.22;
-      ctx.fillText('★', x+14+dw+k*15, y+66);
+      ctx.fillText('★', x+14+dw+k*15, y+58);
     }
     ctx.globalAlpha = 1;
-    ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '500 12px system-ui,sans-serif';
-    ctx.fillText(`${i+1} · speed ${lv.speed}`, x+14, y+88);
-    // best bar
-    ctx.fillStyle = 'rgba(255,255,255,0.15)'; roundRect(x+14, y+ch-44, cw-28, 10, 5); ctx.fill();
-    if(b > 0){ ctx.fillStyle = b >= 100 ? '#3dffd0' : '#b8ff3d'; roundRect(x+14, y+ch-44, Math.max(10,(cw-28)*b/100), 10, 5); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,255,255,0.62)'; ctx.font = '500 12px system-ui,sans-serif';
+    ctx.fillText(`${i+1} · ${lv.tag || 'Spikes & blocks'}`, x+14, y+80);
+    if(lv.tag){
+      ctx.fillStyle = `hsl(${lv.hue},90%,65%)`; ctx.font = '800 10px system-ui,sans-serif';
+      ctx.textAlign = 'right'; ctx.fillText('NEW MECHANIC', x+cw-14, y+ch-17); ctx.textAlign = 'left';
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.15)'; roundRect(x+14, y+ch-42, cw-28, 9, 5); ctx.fill();
+    if(b > 0){ ctx.fillStyle = b >= 100 ? '#3dffd0' : '#b8ff3d'; roundRect(x+14, y+ch-42, Math.max(9,(cw-28)*b/100), 9, 5); ctx.fill(); }
     ctx.fillStyle = '#fff'; ctx.font = '700 13px system-ui,sans-serif';
-    ctx.fillText(b >= 100 ? '✓ Complete' : `Best ${b}%`, x+14, y+ch-18);
+    ctx.fillText(b >= 100 ? '✓ Complete' : `Best ${b}%`, x+14, y+ch-17);
   });
 
-  ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '500 14px system-ui,sans-serif';
-  ctx.fillText('Click / tap a level · or ← → and Enter · number keys 1–4', vw/2, y0 + ch + 34);
+  ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '500 13px system-ui,sans-serif';
+  ctx.fillText('Click / tap a level · arrow keys + Enter · number keys 1–8', vw/2, y0 + 2*ch + gap + 26);
 }
 
 // ---------------------------------------------------------------- loop
